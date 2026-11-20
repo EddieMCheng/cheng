@@ -17,7 +17,7 @@ from PIL import Image, ImageFilter
 from compare import CODEC_POLICY, TOLERANCE, compare, digest, error, features, load_image, smoke
 from render import PRESET, ROOT, Renderer
 from scene import MAX_SHAPES, Camera, Shape, document, serialize
-from search import baseline, outline_baseline, point_baseline, refine, sample
+from search import FAMILIES, baseline, outline_baseline, point_baseline, refine, sample
 
 MAX_INPUT_BYTES=16*1024*1024
 Image.MAX_IMAGE_PIXELS=25_000_000
@@ -57,6 +57,9 @@ def generate(args, renderer):
     with records.open('x',encoding='utf-8') as pairs, diagnostics.open('x',encoding='utf-8') as log:
         for i in range(args.attempts):
             seed=args.seed+i
+            if args.family:
+                first=args.seed+(FAMILIES.index(args.family)-args.seed)%len(FAMILIES)
+                seed=first+i*len(FAMILIES)
             family,split,shapes=sample(seed)
             clean=renderer.render(shapes)
             target=clean
@@ -298,6 +301,7 @@ def main(argv: Sequence[str] | None = None):
     gen.add_argument('--attempts',type=positive,default=1000)
     gen.add_argument('--accepted',type=positive,default=20000)
     gen.add_argument('--seed',type=int,default=0)
+    gen.add_argument('--family',choices=FAMILIES,help='Generate a focused corpus from one recipe family')
     fit=commands.add_parser('train',help='Train a VD model from random weights')
     fit.add_argument('dataset',type=Path)
     fit.add_argument('checkpoint',type=Path)

@@ -8,7 +8,7 @@ import numpy as np
 from compare import TOLERANCE, error, features
 from scene import MAX_SHAPES, SIZE, Camera, Shape, position, serialize, with_value
 
-FAMILIES = ('element', 'pair', 'row', 'layers', 'radial', 'asymmetric')
+FAMILIES = ('element', 'pair', 'row', 'layers', 'radial', 'asymmetric', 'stamps')
 HELD_OUT = {'radial': 'validation', 'asymmetric': 'test'}
 PALETTE = ((255,255,255),(255,0,0),(0,255,0),(0,0,255),(255,255,0),(0,255,255),(255,0,255))
 
@@ -40,10 +40,24 @@ def sample(seed):
                 for r,u_n in ((radius,6),(radius+12,12))]
     elif family=='layers':
         shapes=[make('triangle',x,y,radius,color=color),make('line',x-36,y+10,x+37,y-15,color=rng.choice(PALETTE))]
+    elif family=='stamps':
+        count=rng.randint(3,7)
+        u=rng.randint(6,25)
+        dx,dy=rng.choice(((.16,0),(0,.16),(.12,.12),(.12,-.12)))
+        kind=rng.choice(('ring','polygon'))
+        shapes=[]
+        for row in range(rng.randint(1,3)):
+            for col in range(count):
+                j=col-(count-1)/2
+                px,py=j*dx-row*dy,j*dy+row*dx
+                r=math.hypot(px,py)
+                scale=math.atan(r)/r if r else 1
+                shapes.append(make(kind,round(128*(1+px*scale)),round(128*(1-py*scale)),u,
+                                   v=1 if kind=='ring' else 33,n=0 if kind=='ring' else 4,color=color))
     else:
         shapes=[make('ring',x,y,radius,color=color),make('triangle',x+18,y-22,radius+4,color=rng.choice(PALETTE)),
                 make('point',x-36,y+30,color=rng.choice(PALETTE))]
-    if rng.random()<.5:
+    if family!='stamps' and rng.random()<.5:
         shapes=[with_value(s,3,rng.randrange(2)+2*rng.randrange(128)) if s.kind=='polygon'
                 else with_value(s,3,1) if s.kind=='ring' else s for s in shapes]
     if family=='pair' and seed%4==1:
@@ -178,6 +192,67 @@ def outline_baseline(target):
     return [p[:MAX_SHAPES] for p in (bands,regular,traced) if p]
 
 
+def repeated_fills(target, view):
+    pixels=np.asarray(target)
+    mask=(pixels.max(axis=2)>64).astype(np.uint8)
+    count,labels,stats,centers=cv2.connectedComponentsWithStats(mask)
+    if not 3<=count-1<=MAX_SHAPES:
+        return []
+    sizes=stats[1:,2:4]
+    w,h=np.median(sizes,axis=0)
+    if min(w,h)<4 or not .8<=w/h<=1.25 or np.max(np.abs(sizes-(w,h)))>max(3,w*.16):
+        return []
+    forms=stats[1:,4]/(sizes[:,0]*sizes[:,1])
+    if np.ptp(forms)>.14:
+        return []
+    centers=centers[1:]+.5
+    colors=np.array([np.percentile(pixels[labels==i],85,axis=0) for i in range(1,count)])
+    if np.ptp(colors,axis=0).max()>28:
+        return []
+    color=np.round(np.median(colors,axis=0)).astype(int)
+    disk=np.median(forms)<.88
+    radius=(w+h)/4*(1 if disk else math.sqrt(2))
+    if max(radius,np.linalg.norm(centers-128,axis=1).max())>=128*view.vp*math.pi/2:
+        return []
+    # Fit world-space rows using the inverse of VD's radial projection.
+    def inverse(point):
+        xy=(point-128)/128*np.array([1,-1])
+        r=np.linalg.norm(xy)
+        return xy*(math.tan(r/view.vp)/(r*view.vu)) if r else xy
+
+    def authored(point):
+        r=np.linalg.norm(point)
+        xy=point*(math.atan(r)/r) if r else point
+        return np.clip(np.rint(128+128*xy*np.array([1,-1])),0,255)
+
+    world=np.array([inverse(c) for c in centers])
+    uu=max(1,round(128*math.atan(math.tan(radius/128/view.vp)/view.vu)))
+    candidates=[]
+    for axis in (0,1):
+        # Cluster along the other screen axis before fitting the world-space line.
+        rows=[]
+        for j in sorted(range(len(centers)),key=lambda j:centers[j,1-axis]):
+            if not rows or abs(centers[j,1-axis]-centers[rows[-1][0],1-axis])>max(2,h*.16):
+                rows.append([])
+            rows[-1].append(j)
+        if not any(len(row)>=2 for row in rows):
+            continue
+        parts=[]
+        for row in rows:
+            row.sort(key=lambda j:centers[j,axis])
+            pts=world[row]
+            if len(row)>=3:
+                fitted=np.linspace(pts[0],pts[-1],len(row))
+                if np.max(np.linalg.norm(pts-fitted,axis=1))<.085:
+                    pts=fitted
+            for point in pts:
+                x,y=authored(point)
+                parts.append(make('ring' if disk else 'polygon',x,y,uu,
+                                  v=1 if disk else 33,n=0 if disk else 4,color=color))
+        candidates.append((parts,view))
+    return candidates
+
+
 def point_baseline(target):
     pixels=np.asarray(target)
     weights=pixels.max(axis=2)
@@ -202,13 +277,21 @@ def refine(target, renderer, proposals, budget=24, seed=0, camera=Camera(), fixe
     def strongest():
         return min(scored.values(),key=lambda row:row[:2])
 
-    for shapes in proposals[:budget]:
+    consider(proposals[0],camera)
+    views=(camera,) if fixed else (Camera(4,.25),Camera(2,.5))
+    for view in views:
+        for shapes,view in repeated_fills(target,view):
+            if len(scored)<budget:
+                consider(shapes,view)
+    for shapes in proposals[1:]:
+        if len(scored)>=budget:
+            break
         consider(shapes,camera)
     if not fixed:
         # Change perspective and compensate scale near the center of the view.
         initial=strongest()[2]
         for view in (Camera(2,.5),Camera(.75,1.333),Camera(1,.9),Camera(1,1.1)):
-            if len(scored)>=budget:
+            if len(scored)>=budget-(2 if budget>=8 else 0):
                 break
             consider(initial,view)
     for k in range(budget*4):
@@ -231,7 +314,12 @@ def refine(target, renderer, proposals, budget=24, seed=0, camera=Camera(), fixe
             shapes.pop(i)
         else:
             j=rng.choice((0,1,2,3,5,6,7))
-            shapes[i]=with_value(shapes[i],j,shapes[i].values()[j]+rng.choice((-8,-4,-2,-1,1,2,4,8)))
+            selected=shapes[i]
+            value=selected.values()[j]+rng.choice((-8,-4,-2,-1,1,2,4,8))
+            if j==2 and len(shapes)>1 and all((s.kind,s.u)==(selected.kind,selected.u) and not s.cutout for s in shapes):
+                shapes=[with_value(s,j,value) for s in shapes]
+            else:
+                shapes[i]=with_value(selected,j,value)
         consider(shapes,view)
     best=strongest()[0]
     return min((row for row in scored.values() if row[0]<=best+TOLERANCE),key=lambda row:(row[1],row[0]))

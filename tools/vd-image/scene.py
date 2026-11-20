@@ -75,39 +75,72 @@ def line_parameters(x, y, u, v):
     return prop('x', bx, bx - ax) + prop('y', by, by - ay)
 
 
+def child_form(s, center):
+    if s.kind == 'point':
+        child = 'p' + center
+    elif s.kind == 'line':
+        child = 'ln*-2' + line_parameters(s.x, s.y, s.u, s.v) + '*2a'
+    elif s.kind == 'repeat':
+        x,y=position(s.x,s.y)
+        bx, by = position(min(255, s.x + s.u), s.v)
+        dx, dy = (bx - x) * s.n / (s.n - 1) / 2, (by - y) * s.n / (s.n - 1) / 2
+        child = 'p*-'+str(s.n)+prop('x', x+dx, dx)+prop('y', y+dy, dy)
+    else:
+        radius = math.tan(s.u / 128)
+        if s.kind == 'triangle':
+            # VD's draw type 5 emits a triangle from three successive points.
+            child = 't*-3'+center+prop('u', radius)+'*.5v±.5*5a'
+        else:
+            count = 48 if s.kind == 'ring' else s.n%16
+            # The low bit selects fill. Polygons store a turn in the remaining bits.
+            angle = prop('v', (s.v//2)/128 if s.kind=='polygon' else 0, .5)
+            mode = '*-7a' if s.cutout else '*7a' if s.v%2 else '*3a'
+            child = 'o*-' + str(count) + center + prop('u', radius) + angle + mode
+    # p, o, and t are reserved property names in the VD parser.
+    child = {'p':'pt', 'o':'out', 't':'tri'}.get(child[0], child[0]) + child[1:]
+    return child
+
+
+def parent_spread(centers):
+    n=len(centers)
+    start,end=centers[0],centers[-1]
+    step=tuple((z-a)/(n-1) for a,z in zip(start,end))
+    if math.hypot(*step)<.002:
+        return None
+    if any(math.dist(p,tuple(a+j*d for a,d in zip(start,step)))>.012
+           for j,p in enumerate(centers)):
+        return None
+    spread=tuple(d*n/2 for d in step)
+    return ''.join(prop(axis,z-e,e) for axis,z,e in zip('xy',end,spread))
+
+
 def serialize(shapes):
     if not 1 <= len(shapes) <= MAX_SHAPES or any(not isinstance(s, Shape) for s in shapes):
         raise ValueError(f'Expected 1 to {MAX_SHAPES} validated shapes')
-    groups = []
-    for i, s in enumerate(shapes):
-        x, y = position(s.x, s.y)
-        color = ''.join(prop(ch, value / 255, default=1) for ch, value in zip('rgb', (s.r, s.g, s.b)))
-        name = dict(point='pt', line='line', ring='ring', polygon='poly', repeat='row', triangle='tri')[s.kind]
-        if i:
-            name += str(i)
-        center = prop('x', x) + prop('y', y)
-        if s.kind == 'point':
-            child = 'p' + center
-        elif s.kind == 'line':
-            child = 'ln*-2' + line_parameters(s.x, s.y, s.u, s.v) + '*2a'
-        elif s.kind == 'repeat':
-            bx, by = position(min(255, s.x + s.u), s.v)
-            dx, dy = (bx - x) * s.n / (s.n - 1) / 2, (by - y) * s.n / (s.n - 1) / 2
-            child = 'p*-'+str(s.n)+prop('x', x+dx, dx)+prop('y', y+dy, dy)
+    names=dict(point='pt',line='line',ring='ring',polygon='poly',repeat='row',triangle='tri')
+    groups=[]
+    i=0
+    while i<len(shapes):
+        s=shapes[i]
+        color=''.join(prop(ch,value/255,default=1) for ch,value in zip('rgb',(s.r,s.g,s.b)))
+        name=names[s.kind]+(str(i) if i else '')
+        end=i+1
+        if s.kind in ('point','ring','polygon','triangle') and not s.cutout:
+            # Additive copies commute, but never move a group across a cutout.
+            signature=(s.kind,*s.values()[2:])
+            while end<len(shapes) and (shapes[end].kind,*shapes[end].values()[2:])==signature:
+                end+=1
+        for count in range(end-i,1,-1):
+            places=[position(part.x,part.y) for part in shapes[i:i+count]]
+            spread=parent_spread(places)
+            if spread is not None:
+                groups.append(name+'*-'+str(count)+spread+color+'='+child_form(s,''))
+                i+=count
+                break
         else:
-            radius = math.tan(s.u / 128)
-            if s.kind == 'triangle':
-                # VD's draw type 5 emits a triangle from three successive points.
-                child = 't*-3'+center+prop('u', radius)+'*.5v±.5*5a'
-            else:
-                count = 48 if s.kind == 'ring' else s.n%16
-                # The low bit selects fill. Polygons store a turn in the remaining bits.
-                angle = prop('v', (s.v//2)/128 if s.kind=='polygon' else 0, .5)
-                mode = '*-7a' if s.cutout else '*7a' if s.v%2 else '*3a'
-                child = 'o*-' + str(count) + center + prop('u', radius) + angle + mode
-        # p, o, and t are reserved property names in the VD parser.
-        child = {'p':'pt', 'o':'out', 't':'tri'}.get(child[0], child[0]) + child[1:]
-        groups.append(name + color + '=' + child)
+            x,y=position(s.x,s.y)
+            groups.append(name+color+'='+child_form(s,prop('x',x)+prop('y',y)))
+            i+=1
     return ','.join(groups)
 
 

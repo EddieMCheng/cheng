@@ -8,7 +8,7 @@ import numpy as np
 from compare import compare, decision, error, features, smoke
 from render import Renderer
 from scene import Camera, Shape, document, serialize
-from search import fit_ring, refine, sample
+from search import fit_ring, refine, repeated_fills, sample
 
 
 def alternative(size,error=0,fmt='PNG'):
@@ -51,6 +51,20 @@ class ByteGate(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('VD_IMAGE_BROWSER_TEST'),'Set VD_IMAGE_BROWSER_TEST=1 for browser tests')
 class Browser(unittest.TestCase):
+    def test_filled_dots_emit_one_parent_with_even_centers(self):
+        with Renderer() as renderer:
+            shapes=[Shape('ring',x,128,12,1,0,255,255,255) for x in (80,128,176)]
+            f=serialize(shapes)
+            self.assertIn('ring*-3',f)
+            self.assertEqual(f.count('='),1)
+            image=renderer.render(shapes)
+            self.assertEqual(image.tobytes(),renderer.render_document(document(f),f).tobytes())
+            fit=repeated_fills(image,Camera(4,.25))
+            self.assertTrue(fit)
+            parts,view=fit[0]
+            self.assertIn('*-3',serialize(parts))
+            self.assertLess(error(features(image),renderer.render(parts,view)),.27)
+
     def test_convex_fills_and_rotated_polygon(self):
         with Renderer() as renderer:
             def render(kind,v,n):
