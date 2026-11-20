@@ -22,6 +22,25 @@ Pattern:
 - child primitive names reveal visible form.
 - repeated `*x`, `*y`, `*u`, `*v`, `*w`, `*a` transforms carry meaning.
 
+## Evenly Spaced Copies of a Group
+
+Put the negative count on the parent to repeat every child together. For example:
+
+```text
+F:row*-4*-.125x±.5=red*0g*0b+blue*.125y*0r*0g
+```
+
+This makes four red-and-blue pairs. Their parent `x` positions are `-.375`,
+`-.125`, `.125`, and `.375`. The children keep their relative offsets. A negative
+count on a child instead samples that child's own geometry inside each copy.
+
+For a parent with count `-n` and `n > 1`, an axis with base `b` and spread `e`
+samples `b + e*(2k/n - 1)` for `k = 1…n`. Consecutive copies are separated by
+`2e/n` in world coordinates. To span endpoints `a` and `z`, set
+`e = (z-a)*n/(2*(n-1))` and `b = z-e`. Use the formula separately for `x`, `y`,
+or `z` for diagonal or 3D rows. VD projects these world coordinates afterward,
+so the screen spacing also depends on the G camera.
+
 ## Clock And Cyclic Time
 
 `eddie/D_clock.txt` loads as `eddie/V.html?D_clock`. `E/Clock.txt` is the older folder form (`?E/Clock` or `?E_Clock`).
