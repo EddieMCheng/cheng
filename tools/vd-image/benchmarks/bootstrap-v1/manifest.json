@@ -1,0 +1,122 @@
+[
+  {
+    "family": "outline",
+    "image": "circle.svg",
+    "sha256": "410821bb319f893f96608d44c45893244b100fee911df1fab7b3a1dddf81d72a"
+  },
+  {
+    "family": "outline",
+    "image": "square.svg",
+    "sha256": "e2aaf08f909650fdb7db36b32a5c4fd5e7c222b54e885f5ec821af76b68175d0"
+  },
+  {
+    "family": "outline",
+    "image": "triangle.svg",
+    "sha256": "2437c69299c803d4d19d5f49931825fb95cfa7266b0c648879dff46775fd572c"
+  },
+  {
+    "family": "outline",
+    "image": "diamond.svg",
+    "sha256": "d41021f202e9a3ea65601b33e59f378d8a9768ca0fbbc8e7727810049e1bbecb"
+  },
+  {
+    "family": "outline",
+    "image": "hexagon.svg",
+    "sha256": "08fd7b233e0d3772585f8611f15d76e7fb94926af3ca9f0cd0850142e6c302a3"
+  },
+  {
+    "family": "outline",
+    "image": "octagon.svg",
+    "sha256": "dad7d33c7bb8f7707b70819f3e04fb905a56b71399de8e18d97c13294e1e23e3"
+  },
+  {
+    "family": "outline",
+    "image": "pentagon.svg",
+    "sha256": "baa1847493cb6ad767d39316fb8e10c7b0c56d42c0de430b22b143b9c2c1cf52"
+  },
+  {
+    "family": "outline",
+    "image": "star.svg",
+    "sha256": "5d791ddc0087d4c9881e1134b6cb34fdcdc6b0971bec0198ada2a3bc8fc51512"
+  },
+  {
+    "family": "filled",
+    "image": "circle-fill.svg",
+    "sha256": "066579f6104c75edefcfa0edbb1bb67a780c5364a918bdf8064a9c6ca154264d"
+  },
+  {
+    "family": "filled",
+    "image": "square-fill.svg",
+    "sha256": "d161ed2dc485971f748588ce095c0e19b9fec14b7214c8baac33b9c9d4dcb945"
+  },
+  {
+    "family": "filled",
+    "image": "triangle-fill.svg",
+    "sha256": "8aad149d9917327ea2b0f62306e847cbdee8edc2fed17c906b0ab72b0c96651a"
+  },
+  {
+    "family": "filled",
+    "image": "diamond-fill.svg",
+    "sha256": "4a6dd1031d5d7eeff2c13ba2f85ca5e9d9fa9207892e2d2195a52e825deece8e"
+  },
+  {
+    "family": "filled",
+    "image": "hexagon-fill.svg",
+    "sha256": "2b20aa668ddc36ba302e876aa37f7972da1dd0e7a2ef48b1232946cdfe16be33"
+  },
+  {
+    "family": "filled",
+    "image": "octagon-fill.svg",
+    "sha256": "0d1abeccd8519fb7c57ceccfd3e398e8a006e75f1a3d66b574445b16e36c648c"
+  },
+  {
+    "family": "filled",
+    "image": "pentagon-fill.svg",
+    "sha256": "9a6d18f6ba8db924114704de16c7f79c8aa81e79f7648fbd3d5498995cf50e14"
+  },
+  {
+    "family": "filled",
+    "image": "star-fill.svg",
+    "sha256": "edd5bd92b496f59d73f710629f49b827bfacfa62bc33acf09806f69ab3fb51d3"
+  },
+  {
+    "family": "repeated",
+    "image": "grid.svg",
+    "sha256": "8285b773a2ff1cd2592c4a8ed0ae3210c13c4805a3c54a04d18d73b16231d0b8"
+  },
+  {
+    "family": "repeated",
+    "image": "grid-3x3.svg",
+    "sha256": "b683dd41c4d83de8043d2a39c86eb2391273e7e4a5ace8c407a7790fdcf65067"
+  },
+  {
+    "family": "repeated",
+    "image": "grid-fill.svg",
+    "sha256": "8b7c1e96bde1defd347658b866e66b6a5dfbcfe3cade46b36d675d432f8fbbbd"
+  },
+  {
+    "family": "repeated",
+    "image": "grid-3x3-gap.svg",
+    "sha256": "97621fb053d1080467eab3169794c82eca2e60daf1d7f2def8092e3c14b901c9"
+  },
+  {
+    "family": "repeated",
+    "image": "three-dots.svg",
+    "sha256": "23fd3361eb3f1aa0f1e90681138292d503a163ee7e7a7cc409dcc743fc4872ae"
+  },
+  {
+    "family": "repeated",
+    "image": "three-dots-vertical.svg",
+    "sha256": "1b1710b55e1ca3811a085429f933323fefcc214599e21176f7b2061ee5c07f27"
+  },
+  {
+    "family": "repeated",
+    "image": "list.svg",
+    "sha256": "6c550f9736b55b142172db4a5b82a75e60fe6c73319d8c7a137c1cf52b2a7e6a"
+  },
+  {
+    "family": "repeated",
+    "image": "list-ul.svg",
+    "sha256": "f900de6cd570010c99071010cf5bf6ac378b5616bb7edce48aa395c8a1c4ad7a"
+  }
+]

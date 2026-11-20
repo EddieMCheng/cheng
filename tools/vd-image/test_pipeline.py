@@ -51,6 +51,22 @@ class ByteGate(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('VD_IMAGE_BROWSER_TEST'),'Set VD_IMAGE_BROWSER_TEST=1 for browser tests')
 class Browser(unittest.TestCase):
+    def test_convex_fills_and_rotated_polygon(self):
+        with Renderer() as renderer:
+            def render(kind,v,n):
+                return renderer.render([Shape(kind,128,128,40,v,n,255,255,255)])
+            self.assertEqual(render('ring',0,0).getpixel((128,128)),(0,0,0))
+            self.assertEqual(render('ring',1,0).getpixel((128,128)),(255,255,255))
+            diamond,square=render('polygon',1,4),render('polygon',33,4)
+            self.assertEqual(square.getpixel((128,128)),(255,255,255))
+            self.assertEqual(square.getpixel((101,101)),(255,255,255))
+            self.assertEqual(diamond.getpixel((101,101)),(0,0,0))
+            cut=Shape('ring',128,128,25,2,0,255,255,255)
+            disk=Shape('ring',128,128,40,1,0,255,255,255)
+            band=renderer.render([cut,disk])
+            self.assertEqual(band.getpixel((128,128)),(0,0,0))
+            self.assertEqual(band.getpixel((160,128)),(255,255,255))
+
     def test_inferred_camera_matches_target_and_round_trips(self):
         with Renderer() as renderer:
             shapes=[Shape('ring',183,162,40,0,0,255,255,255)]

@@ -23,11 +23,14 @@ class Shape:
         if self.kind not in KINDS or any(type(value) is not int or not 0 <= value < 256
                                         for value in self.values()):
             raise ValueError('Expected a supported shape and eight byte parameters')
+        count = self.n - 16 if self.kind=='polygon' and self.n>=16 else self.n
         limit = {'polygon': (3, 12), 'repeat': (2, 32)}.get(self.kind, (0, 0))
-        if not limit[0] <= self.n <= limit[1]:
+        if not limit[0] <= count <= limit[1] or (count!=self.n and self.v%2!=1):
             raise ValueError('Invalid repetition or polygon count')
-        if self.kind in ('point', 'ring', 'polygon', 'triangle') and self.v:
+        if self.kind in ('point', 'triangle') and self.v:
             raise ValueError('This shape has no v parameter')
+        if self.kind == 'ring' and self.v not in (0,1,2):
+            raise ValueError('Ring v must select outline, fill, or cutout')
         if self.kind == 'point' and self.u:
             raise ValueError('A point uses the viewport point size')
         if self.kind in ('repeat', 'ring', 'polygon', 'triangle') and not self.u:
@@ -38,6 +41,10 @@ class Shape:
 
     def record(self):
         return [self.kind, *self.values()]
+
+    @property
+    def cutout(self):
+        return self.kind=='ring' and self.v==2 or self.kind=='polygon' and self.n>=16
 
 
 def number(x):
@@ -93,8 +100,11 @@ def serialize(shapes):
                 # VD's draw type 5 emits a triangle from three successive points.
                 child = 't*-3'+center+prop('u', radius)+'*.5v±.5*5a'
             else:
-                count = 48 if s.kind == 'ring' else s.n
-                child = 'o*-' + str(count) + center + prop('u', radius) + '*0v±.5*3a'
+                count = 48 if s.kind == 'ring' else s.n%16
+                # The low bit selects fill. Polygons store a turn in the remaining bits.
+                angle = prop('v', (s.v//2)/128 if s.kind=='polygon' else 0, .5)
+                mode = '*-7a' if s.cutout else '*7a' if s.v%2 else '*3a'
+                child = 'o*-' + str(count) + center + prop('u', radius) + angle + mode
         # p, o, and t are reserved property names in the VD parser.
         child = {'p':'pt', 'o':'out', 't':'tri'}.get(child[0], child[0]) + child[1:]
         groups.append(name + color + '=' + child)

@@ -110,9 +110,11 @@ def gemma(target, current, shapes, model):
     messages=[{'role':'user',
                'content':('First image is the target. Second is the current render. Suggest an improved complete '
                           'program as {"shapes":[[kind,x,y,u,v,n,r,g,b],...]}. Positions and colors are bytes 0..255. '
-                          'Point: u=v=n=0. Line: u,v are other endpoint, n=0. Ring/triangle: u=radius,v=n=0. '
-                          'Polygon: u=radius,v=0,n=3..12 sides. Repeat: u=positive width,v=end y,n=2..32. '
-                          'Prefer compact repetition and at most 32 shapes. Current: '+json_text([s.record() for s in shapes])),
+                          'Point: u=v=n=0. Line: u,v are other endpoint, n=0. Triangle: u=radius,v=n=0. '
+                          'Ring: u=radius,n=0,v=0 outline, 1 fill, 2 cutout. '
+                          'Polygon: u=radius,n=3..12 sides,v=2*rotation+fill with rotation in 1/128 turns. Add 16 to n for a filled cutout. '
+                          'Repeat: u=positive width,v=end y,n=2..32. '
+                          'Put cutouts before the shapes they subtract from. Prefer compact repetition and at most 32 shapes. Current: '+json_text([s.record() for s in shapes])),
                'images':[base64.b64encode(png(im)).decode() for im in (target,current)]}]
     request=Request('http://127.0.0.1:11434/api/chat',data=json_text(
         {'model':model,'messages':messages,'stream':False,'format':'json',
@@ -226,12 +228,18 @@ def learn(args, renderer):
 
 def evaluate(args, renderer):
     smoke(renderer)
-    files=[]
+    files=[(p,p,'real') for p in args.images]
+    if args.manifest:
+        for record in json.loads(args.manifest.read_text()):
+            path=args.manifest.parent/record['image']
+            if digest(path.read_bytes())!=record['sha256']:
+                raise ValueError(f'Benchmark image changed: {path}')
+            files.append((path,path,record['family']))
     if args.dataset:
         records=[json.loads(line) for line in (args.dataset/'decisions.jsonl').read_text().splitlines()]
         files.extend((args.dataset/record['image'],None,record['family'])
                      for record in records if record['split']=='test' and 'image' in record)
-    files.extend((p,p,'real') for p in args.images)
+    files=files[:args.limit]
     if args.checkpoint:
         from model import training_images
         known=training_images(args.checkpoint)
@@ -246,7 +254,7 @@ def evaluate(args, renderer):
     if args.gemma:
         modes.append(('model+gemma' if predictor else 'baseline+gemma',predictor,args.gemma))
     result=[]
-    for path,original,family in files[:args.limit]:
+    for path,original,family in files:
         target=source(path,renderer)
         points=point_baseline(target)
         for name,predict,coach in modes:
@@ -264,6 +272,9 @@ def evaluate(args, renderer):
                        'mean_bytes':sum(r['f_bytes'] for r in rows)/n,
                        'mean_seconds':sum(r['seconds'] for r in rows)/n,
                        'pass_rate':sum(r['accepted'] for r in rows)/n}
+        metrics[name]['outcomes']=dict(Counter(
+            'pass' if r['accepted'] else 'both' if not r['quality_passed'] and not r['size_passed']
+            else 'quality' if not r['quality_passed'] else 'bytes' for r in rows))
     args.output.write_text(json_text({'metrics':metrics,'cases':result,'policy':CODEC_POLICY})+'\n',encoding='utf-8')
     print(json_text(metrics))
 
@@ -302,6 +313,7 @@ def main(argv: Sequence[str] | None = None):
     ev.add_argument('output',type=Path)
     ev.add_argument('images',type=Path,nargs='*')
     ev.add_argument('--dataset',type=Path)
+    ev.add_argument('--manifest',type=Path,help='Evaluate a fixed set of labeled, hash-checked graphics')
     ev.add_argument('--limit',type=positive,default=50)
     discovery=commands.add_parser('learn',help='Store improvements verified by the same renderer and byte filter')
     discovery.add_argument('output',type=Path)

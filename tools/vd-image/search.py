@@ -43,6 +43,12 @@ def sample(seed):
     else:
         shapes=[make('ring',x,y,radius,color=color),make('triangle',x+18,y-22,radius+4,color=rng.choice(PALETTE)),
                 make('point',x-36,y+30,color=rng.choice(PALETTE))]
+    if rng.random()<.5:
+        shapes=[with_value(s,3,rng.randrange(2)+2*rng.randrange(128)) if s.kind=='polygon'
+                else with_value(s,3,1) if s.kind=='ring' else s for s in shapes]
+    if family=='pair' and seed%4==1:
+        s=shapes[0]
+        shapes=[with_value(with_value(s,2,max(2,s.u-5)),3,2),with_value(s,3,1),shapes[1]]
     return family,HELD_OUT.get(family,'train'),shapes
 
 
@@ -113,41 +119,63 @@ def fit_ring(region, color):
     return None
 
 
+def regular_outline(contour, color, filled=False):
+    vertices=cv2.approxPolyDP(contour,max(1.5,cv2.arcLength(contour,True)*.024),True)[:,0]
+    (cx,cy),radius=cv2.minEnclosingCircle(contour)
+    _,_,w,h=cv2.boundingRect(contour)
+    if not 3<=len(vertices)<=12 or not .6<=w/h<=1.65:
+        return None
+    n=len(vertices)
+    if 6<=n<=9 and abs(w-h)<=max(w,h)*.18:
+        distances=np.linalg.norm(vertices-(cx,cy),axis=1)
+        if distances.std()<=radius*.08:
+            return make('ring',round(cx),round(cy),min(185,max(1,round(radius))),v=int(filled),color=color)
+    x,y=(vertices-(cx,cy)).T
+    angles=np.arctan2(x,-y)+math.pi
+    phase=np.angle(np.exp(1j*n*angles).mean())/n
+    v=int(filled)+2*(round(phase*128/math.tau)%128)
+    return make('polygon',round(cx),round(cy),min(185,max(1,round(radius))),v=v,n=n,color=color)
+
+
 def outline_baseline(target):
     pixels=np.asarray(target)
     mask=(pixels.max(axis=2)>40).astype(np.uint8)
     count,labels,stats,_=cv2.connectedComponentsWithStats(mask)
-    regular, traced=[], []
+    regular,traced,bands=[],[],[]
     for i in sorted(range(1,count),key=lambda index:-stats[index,4])[:8]:
         _,_,w,h,area=stats[i]
         if area<2:
             continue
         region=labels==i
-        contours,_=cv2.findContours(region.astype(np.uint8),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
-        contour=max(contours,key=cv2.contourArea)
+        contours,hierarchy=cv2.findContours(region.astype(np.uint8),cv2.RETR_CCOMP,cv2.CHAIN_APPROX_SIMPLE)
+        outer=max((j for j,entry in enumerate(hierarchy[0]) if entry[3]<0),
+                  key=lambda j:cv2.contourArea(contours[j]))
+        contour=contours[outer]
         vertices=cv2.approxPolyDP(contour,max(1.5,cv2.arcLength(contour,True)*.024),True)[:,0]
-        (cx,cy),radius=cv2.minEnclosingCircle(contour)
+        (cx,cy),_=cv2.minEnclosingCircle(contour)
         color=tuple(np.percentile(pixels[region],85,axis=0).astype(int))
         path=vertices[:16]
         fallback=[make('line',*a,*b,color=color) for a,b in zip(path,np.roll(path,-1,axis=0))] if len(path)>=2 else []
         ring=fit_ring(region,color) if .6<=w/h<=1.65 else None
-        if ring:
-            shapes=[ring]
-        elif max(w,h)<=3:
+        filled=area>cv2.contourArea(contour)*.82
+        primitive=ring or regular_outline(contour,color,filled)
+        if max(w,h)<=3:
             shapes=[make('point',round(cx),round(cy),color=color)]
-        elif 3<=len(vertices)<=12 and .6<=w/h<=1.65:
-            if 6<=len(vertices)<=9 and abs(w-h)<=max(w,h)*.18:
-                kind,n='ring',0
-            elif len(vertices)==3 and area>cv2.contourArea(contour)*.7:
-                kind,n='triangle',0
-            else:
-                kind,n='polygon',len(vertices)
-            shapes=[make(kind,round(cx),round(cy),min(255,max(1,round(radius))),n=n,color=color)]
         else:
-            shapes=fallback
+            shapes=[primitive] if primitive else fallback
         regular.extend(shapes)
         traced.extend(fallback or shapes)
-    return [p[:MAX_SHAPES] for p in (regular,traced) if p]
+        holes=[c for c,entry in zip(contours,hierarchy[0]) if entry[3]==outer]
+        if primitive and len(holes)==1 and cv2.contourArea(contour)-cv2.contourArea(holes[0])>0:
+            outside=regular_outline(contour,color,filled=True)
+            inside=regular_outline(holes[0],color,filled=True)
+            if outside and inside and outside.kind==inside.kind and outside.n==inside.n:
+                # VD visits groups in reverse order; cut the hole after drawing the fill.
+                cut=with_value(inside,3,2) if inside.kind=='ring' else with_value(inside,4,inside.n+16)
+                bands.extend((cut,outside))
+                continue
+        bands.extend(shapes)
+    return [p[:MAX_SHAPES] for p in (bands,regular,traced) if p]
 
 
 def point_baseline(target):

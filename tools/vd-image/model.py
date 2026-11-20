@@ -120,13 +120,17 @@ def allowed(prefix):
         return ([EOS] if count else [])+([] if count==MAX_SHAPES else list(range(256,BOS)))
     kind=KINDS[prefix[-offset]-256]
     if offset==5:
-        return list(range(3,13)) if kind=='polygon' else list(range(2,33)) if kind=='repeat' else [0]
+        if kind=='polygon':
+            return list(range(3,13))+([] if prefix[-1]%2==0 else list(range(19,29)))
+        return list(range(2,33)) if kind=='repeat' else [0]
     if offset==3:
         if kind=='point':
             return [0]
         if kind!='line':
             return list(range(1,256))
-    if offset==4 and kind not in ('line','repeat'):
+    if offset==4 and kind=='ring':
+        return [0,1,2]
+    if offset==4 and kind in ('point','triangle'):
         return [0]
     return list(range(256))
 

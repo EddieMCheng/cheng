@@ -1,6 +1,6 @@
 # Image to editable VD
 
-The tool fits compact **F** programs to still graphics and renders them using the checked-out VD engine. It runs separately from the editor. Start with light or colored line art on a dark or transparent background. The first viewport uses black with additive blending, so black-on-transparent graphics need a light-ink version. Dense filled shapes, photos, depth, and behavior reconstruction are outside the initial vocabulary. A partial match is still exported with its measured error.
+The tool fits compact **F** programs to still graphics and renders them using the checked-out VD engine. It runs separately from the editor. Start with light or colored graphics on a dark or transparent background. The first viewport uses black with additive blending, so black-on-transparent graphics need a light-ink version. Disks and regular polygons can be filled or combined with a subtractive cutout to model thick outlines. Detailed fills, photos, depth, and behavior reconstruction remain limited. A partial match is still exported with its measured error.
 
 ## Setup
 
@@ -28,6 +28,10 @@ python tools/vd-image/vd_image.py evaluate /tmp/vd-eval.json licensed-icon.svg -
 ```
 
 The accepted-count target includes held-out cases. The training command uses only the train split and chooses the best validation checkpoint. Start evaluation with a small `--limit` to measure runtime. Supply real evaluation images separately in an evaluation-only directory. Start repeated experiments in fresh output directories.
+
+Use `evaluate /tmp/vd-real.json --manifest tools/vd-image/benchmarks/bootstrap-v1/manifest.json --budget 12` for the fixed evaluation-only set of 24 outline, filled, and repeated icons. The manifest records the hash of each input. The fixtures are from Bootstrap Icons v1.13.1 under the included MIT license, with `currentColor` replaced by white for the black VD viewport. Run the same command with `--camera 1 1` for a fixed-camera control. Report failures by quality, bytes, or both. Keep these assets out of `learn` and training.
+
+With the filled and cutout recipes and a 12-render budget, the fitted camera passes 8 of 24 icons and the fixed camera passes 6. The fitted cases include six fills and two outlines. Repeated icons still need better repetition proposals. Regenerate training corpora with the current codec policy before training on the new shapes.
 
 Add `--checkpoint /tmp/vd-model.pt` to `convert` for model proposals. Add `--gemma` to `convert` or `evaluate` to compare local coaching. Harvest improved, byte-qualified programs into a separate directory with `learn /tmp/vd-discoveries fresh-icon.svg --holdout licensed-icon.svg --gemma`. Rebuild a model with `train ... --discoveries /tmp/vd-discoveries`. Exact normalized target hashes and held-out programs are excluded from the training split. Keep near-duplicates and asset families separated manually for real images.
 

@@ -19,7 +19,7 @@ JXL_DISTANCES = (6, 2, .5)
 PALETTES = (2, 4, 16, 64, 256)
 RESAMPLING = Image.Resampling
 CODEC_POLICY = {
-    'version': 3, 'scales': SCALES, 'qualities': QUALITIES, 'jxl_distances': JXL_DISTANCES,
+    'version': 4, 'scales': SCALES, 'qualities': QUALITIES, 'jxl_distances': JXL_DISTANCES,
     'palettes': PALETTES, 'pillow': PIL.__version__, 'imagecodecs': imagecodecs.__version__,
     'opencv': cv2.__version__, 'tolerance': TOLERANCE, 'max_error': MAX_ERROR,
 }
@@ -140,22 +140,25 @@ def traced_svg(image, count, epsilon):
 def geometry_svg(shapes):
     import math
     nodes = []
-    for s in shapes:
-        color = hex_color((s.r, s.g, s.b))
+    for s in reversed(shapes):
+        color = '#000' if s.cutout else hex_color((s.r, s.g, s.b))
         if s.kind == 'point':
             nodes.append(f'<path stroke="{color}" stroke-width="2" d="M{s.x-1} {s.y}h2"/>')
         elif s.kind == 'line':
             nodes.append(f'<path stroke="{color}" d="M{s.x} {s.y} {s.u} {s.v}"/>')
         elif s.kind == 'ring':
-            nodes.append(f'<circle fill="none" stroke="{color}" cx="{s.x}" cy="{s.y}" r="{s.u}"/>')
+            paint=f'fill="{color}"' if s.v else f'fill="none" stroke="{color}"'
+            nodes.append(f'<circle {paint} cx="{s.x}" cy="{s.y}" r="{s.u}"/>')
         elif s.kind == 'repeat':
             right=min(255,s.x+s.u)
             path=''.join(f'M{s.x-1+(right-s.x)*i/(s.n-1):.1f} {s.y+(s.v-s.y)*i/(s.n-1):.1f}h2' for i in range(s.n))
             nodes.append(f'<path stroke="{color}" stroke-width="2" d="{path}"/>')
         else:
-            sides = s.n if s.kind == 'polygon' else 3
-            pts = ' '.join(f'{s.x+s.u*math.sin(math.tau*i/sides):.1f} {s.y-s.u*math.cos(math.tau*i/sides):.1f}' for i in range(sides))
-            paint=f'fill="none" stroke="{color}"' if s.kind=='polygon' else f'fill="{color}"'
+            sides = s.n%16 if s.kind == 'polygon' else 3
+            phase = math.tau*((s.v//2)/128-.5) if s.kind=='polygon' else 0
+            angles = (phase+math.tau*i/sides for i in range(sides))
+            pts = ' '.join(f'{s.x+s.u*math.sin(a):.1f} {s.y-s.u*math.cos(a):.1f}' for a in angles)
+            paint=f'fill="none" stroke="{color}"' if s.kind=='polygon' and not s.v%2 else f'fill="{color}"'
             nodes.append(f'<path {paint} d="M{pts}z"/>')
     return svg(nodes)
 
