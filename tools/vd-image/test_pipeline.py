@@ -3,10 +3,12 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from compare import compare, decision, smoke
+import numpy as np
+
+from compare import compare, decision, error, features, smoke
 from render import Renderer
 from scene import Shape, document, serialize
-from search import sample
+from search import fit_ring, sample
 
 
 def alternative(size,error=0,fmt='PNG'):
@@ -57,6 +59,14 @@ class Browser(unittest.TestCase):
         with Renderer() as renderer:
             image=renderer.render([Shape('triangle',128,128,40,0,0,255,255,255)])
             self.assertGreater(sum(pixel[0]>0 for pixel in image.getdata()),1000)
+
+    def test_fit_ring_uses_vds_projection(self):
+        with Renderer() as renderer:
+            original=Shape('ring',108,164,35,0,0,0,255,255)
+            image=renderer.render([original])
+            ring=fit_ring(np.asarray(image).max(axis=2)>40,(0,255,255))
+            self.assertIsNotNone(ring)
+            self.assertLess(error(features(image),renderer.render([ring])),.14)
 
     def test_supplied_tiny_image_is_a_real_comparator(self):
         shapes=sample(2)[2]

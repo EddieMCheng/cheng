@@ -1,11 +1,12 @@
 """Procedural curriculum, contour baseline, and VD-scored refinement."""
+import math
 import random
 
 import cv2
 import numpy as np
 
 from compare import TOLERANCE, error, features
-from scene import MAX_SHAPES, SIZE, Shape, serialize, with_value
+from scene import MAX_SHAPES, SIZE, Shape, position, serialize, with_value
 
 FAMILIES = ('element', 'pair', 'row', 'layers', 'radial', 'asymmetric')
 HELD_OUT = {'radial': 'validation', 'asymmetric': 'test'}
@@ -90,6 +91,28 @@ def baseline(target):
     return [s for _,s in shapes[:MAX_SHAPES]]
 
 
+def fit_ring(region, color):
+    y,x=np.nonzero(region)
+    if not 15<=len(x)<=4096:
+        return None
+    xy=np.array([position(a+.5,b+.5) for a,b in zip(x,y)])
+    squared=np.square(xy).sum(axis=1)
+    ax,ay,d=np.linalg.lstsq(np.column_stack((2*xy,np.ones(len(x)))),squared,rcond=None)[0]
+    radius_squared=d+ax*ax+ay*ay
+    if radius_squared<=0:
+        return None
+    radius=math.sqrt(radius_squared)
+    residual=np.sqrt(np.square(np.linalg.norm(xy-(ax,ay),axis=1)-radius).mean())
+    if radius<.04 or residual>min(.013,radius*.11):
+        return None
+    distance=math.hypot(ax,ay)
+    scale=math.atan(distance)/distance if distance else 1
+    x,y,u=round(128*(1+ax*scale)),round(128*(1-ay*scale)),round(128*math.atan(radius))
+    if 0<=x<256 and 0<=y<256 and u:
+        return make('ring',x,y,u,color=color)
+    return None
+
+
 def outline_baseline(target):
     pixels=np.asarray(target)
     mask=(pixels.max(axis=2)>40).astype(np.uint8)
@@ -107,7 +130,10 @@ def outline_baseline(target):
         color=tuple(np.percentile(pixels[region],85,axis=0).astype(int))
         path=vertices[:16]
         fallback=[make('line',*a,*b,color=color) for a,b in zip(path,np.roll(path,-1,axis=0))] if len(path)>=2 else []
-        if max(w,h)<=3:
+        ring=fit_ring(region,color) if .6<=w/h<=1.65 else None
+        if ring:
+            shapes=[ring]
+        elif max(w,h)<=3:
             shapes=[make('point',round(cx),round(cy),color=color)]
         elif 3<=len(vertices)<=12 and .6<=w/h<=1.65:
             if 6<=len(vertices)<=9 and abs(w-h)<=max(w,h)*.18:
@@ -155,7 +181,7 @@ def refine(target, renderer, proposals, budget=24, seed=0):
             shapes.pop(i)
         else:
             j=rng.choice((0,1,2,3,5,6,7))
-            shapes[i]=with_value(shapes[i],j,shapes[i].values()[j]+rng.choice((-8,-4,-2,2,4,8)))
+            shapes[i]=with_value(shapes[i],j,shapes[i].values()[j]+rng.choice((-8,-4,-2,-1,1,2,4,8)))
         consider(shapes)
     best=min(row[0] for row in scored.values())
     return min((row for row in scored.values() if row[0]<=best+TOLERANCE),key=lambda row:(row[1],row[0]))
