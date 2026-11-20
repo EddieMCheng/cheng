@@ -51,6 +51,28 @@ class ByteGate(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('VD_IMAGE_BROWSER_TEST'),'Set VD_IMAGE_BROWSER_TEST=1 for browser tests')
 class Browser(unittest.TestCase):
+    def test_draw_modes_and_offset_strip_document(self):
+        with Renderer() as renderer:
+            renderer.reset()
+            counts=renderer.page.evaluate('''async () => {
+                G=[]; GV=[]; Gp=[]; GD=[]; GE=[];
+                const counts=[];
+                for (let a=1;a<=12;a++) {
+                    F='study=sample*-12*.35u*.25v*0w±1.5*0y±.36*'+a+'a';
+                    await F2DE(); DE2B(); draw();
+                    if (!Bdv.every(Number.isFinite)||gl.getError()!==0) throw Error('Invalid geometry');
+                    counts.push(Bdv.length/4);
+                }
+                return counts;
+            }''')
+            self.assertEqual(counts,[12]*7+[11,10,18,16,14])
+            from render import ROOT
+            source=(ROOT/'eddie/D_Offset_Strips.txt').read_text()
+            f=source.split('F:',1)[1].replace('\n','').strip(';')
+            image=renderer.render_document(source,f)
+            self.assertIsNotNone(image.crop((0,0,128,256)).getbbox())
+            self.assertIsNotNone(image.crop((128,0,256,256)).getbbox())
+
     def test_parent_size_and_turn_spreads_round_trip(self):
         with Renderer() as renderer:
             for seed,axis in ((7,'u'),(8,'v')):

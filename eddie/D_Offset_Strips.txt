@@ -1,0 +1,5 @@
+D_Offset_Strips;
+SW:256;SH:256;VS:3.0;LS:1;
+G:VP=2,Vu=.6,Vw=.08,Vo=-.06;
+F:Strip*-.47x*.08y*0r=wall*-9*.25u*.25v*0w±1.125*0y±.281*11a,
+Helix*.5x*.1y*0b=wire*-48*.27u*.25v*0w±1.5*0z±.2*0y±.4*4a

@@ -56,6 +56,42 @@ F:spiral*-8*.7u±.4*.25v±.5=dot*.6y
 Combining `u` and `v` on an offset child produces a spiral. In the example,
 the eight world radii run from `.24` to `.66` in steps of `.06`.
 
+## Draw Modes, Depth, and Offset Strips
+
+Treat the effective `a` as the sum of the child and parent values. Use positive
+integer modes first when learning the geometry. `1` draws points, `2` draws
+independent line pairs, `3` closes a line loop, and `4` leaves the line strip
+open. `5` fills independent triangles, `6` draws a triangle strip, and `7`
+draws a triangle fan. A positive fractional mode rounds up to select topology
+and uses its fractional part for opacity. For example, `6.5a` draws a half-opacity
+fan. Negative modes can subtract color in additive blending. Check the runtime
+before combining subtraction with the specialized strips.
+
+In the current runtime, `a>=8` uses triangle-strip drawing. `8` and `9` skip the
+first one and two samples respectively. From `10` onward, the runtime takes
+`ceil(a)-7` initial sample positions and interleaves them with later positions.
+Use `11a` to pair corresponding positions of a four-corner rim with an offset
+rim. Match the angular increment to the rim count before experimenting with
+depth or twist. A second rim drawn at exactly the same position can leave the
+strip degenerate.
+
+```text
+F:Strip=wall*-9*.25u*.25v*0w±1.125*0y±.281*11a
+F:Helix=wire*-48*.27u*.25v*0w±1.5*0z±.2*0y±.4*4a
+```
+
+Parent or child `w` turns X/Z around Y, so a planar form can turn edge-on.
+`z±…` introduces depth differences that affect the apparent scale and position
+under the camera. Try an oblique camera such as `Vw=.08,Vo=-.06` to make the
+depth visible. Both examples are in `D_Offset_Strips.txt`.
+
+For a compact bar proposal, start with a filled square and turn its parent:
+`F:plate*.2w=face*-4*.3u*.125v±.5*7a`. In a 256-pixel front view with
+`VP=4,Vu=.25`, the unturned square is 55×55 pixels and the tilted one is 17×58.
+At `.25w` the fill is edge-on and covers no pixels. Use `v` on the parent to
+turn the result in the image plane. Verify the silhouette at the chosen camera
+before reusing this as a rectangle recipe.
+
 ## Clock And Cyclic Time
 
 `eddie/D_clock.txt` loads as `eddie/V.html?D_clock`. `E/Clock.txt` is the older folder form (`?E/Clock` or `?E_Clock`).
