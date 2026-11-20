@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from compare import compare, decision, error, features, smoke
+from compare import compare, decision, error, features, load_image, smoke
 from render import Renderer
 from scene import Camera, Shape, document, serialize
 from search import fit_ring, refine, repeated_fills, sample
@@ -51,6 +51,22 @@ class ByteGate(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('VD_IMAGE_BROWSER_TEST'),'Set VD_IMAGE_BROWSER_TEST=1 for browser tests')
 class Browser(unittest.TestCase):
+    def test_list_repeats_a_bullet_and_tilted_bar_under_one_parent(self):
+        from render import ROOT
+        from search import list_fills
+        with Renderer() as renderer:
+            path=ROOT/'tools/vd-image/benchmarks/bootstrap-v1/list-ul.svg'
+            target=load_image(path.read_bytes(),path.suffix,renderer)
+            shapes,view=list_fills(target,Camera(32,.031))[0]
+            f=serialize(shapes)
+            self.assertTrue(f.startswith('list*-3'))
+            self.assertEqual(f.count('='),1)
+            self.assertEqual(f.count('+'),1)
+            self.assertIn('w*7a',f)
+            image=renderer.render(shapes,view)
+            self.assertEqual(renderer.render_document(document(f,view),f).tobytes(),image.tobytes())
+            self.assertTrue(compare(target,image,shapes,renderer,path)['accepted'])
+
     def test_morph_endpoints_and_parent_phase(self):
         with Renderer() as renderer:
             renderer.reset()

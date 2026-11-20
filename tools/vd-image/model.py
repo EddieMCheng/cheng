@@ -126,8 +126,12 @@ def allowed(prefix):
     if offset==3:
         if kind=='point':
             return [0]
+        if kind=='bar':
+            return list(range(1,161))
         if kind!='line':
             return list(range(1,256))
+    if offset==4 and kind=='bar':
+        return list(range(1,256))
     if offset==4 and kind=='ring':
         return [0,1,2]
     if offset==4 and kind in ('point','triangle'):
@@ -204,7 +208,7 @@ def train(directory, checkpoint, epochs, batch, device, seed, discoveries=()):
         if b<best:
             best=b
             checkpoint.parent.mkdir(parents=True,exist_ok=True)
-            torch.save({'version':1,'state':model.state_dict(),'training_pairs':len(train_set),
+            torch.save({'version':2,'state':model.state_dict(),'training_pairs':len(train_set),
                         'validation_pairs':len(val_set),'epoch':epoch+1,
                         'training_images':sorted(train_set.fingerprints)},checkpoint)
 
@@ -212,8 +216,8 @@ def train(directory, checkpoint, epochs, batch, device, seed, discoveries=()):
 def load(checkpoint,device):
     torch.set_num_threads(min(4,torch.get_num_threads()))
     weights=torch.load(checkpoint,map_location=device,weights_only=True)
-    if weights.get('version')!=1:
-        raise ValueError('Unsupported model checkpoint version')
+    if weights.get('version')!=2:
+        raise ValueError('Unsupported model checkpoint version; retrain with the current VD vocabulary')
     model=VDModel().to(device)
     model.load_state_dict(weights['state'])
     return model.eval()

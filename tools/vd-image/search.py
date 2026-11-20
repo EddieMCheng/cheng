@@ -8,9 +8,10 @@ import numpy as np
 from compare import TOLERANCE, error, features
 from scene import MAX_SHAPES, SIZE, Camera, Shape, position, serialize, with_value
 
-FAMILIES = ('element', 'pair', 'row', 'layers', 'radial', 'asymmetric', 'stamps', 'taper', 'arc')
+FAMILIES = ('element', 'pair', 'row', 'layers', 'radial', 'asymmetric', 'stamps', 'taper', 'arc', 'list')
 HELD_OUT = {'radial': 'validation', 'asymmetric': 'test'}
 PALETTE = ((255,255,255),(255,0,0),(0,255,0),(0,0,255),(255,255,0),(0,255,255),(255,0,255))
+LIST_VIEWS = (Camera(32,.031),Camera(16,.063),Camera(8,.125))
 
 
 def make(kind,x,y,u=0,v=0,n=0,color=(255,255,255)):
@@ -46,6 +47,20 @@ def sample(seed):
                 for r,u_n in ((radius,6),(radius+12,12))]
     elif family=='layers':
         shapes=[make('triangle',x,y,radius,color=color),make('line',x-36,y+10,x+37,y-15,color=rng.choice(PALETTE))]
+    elif family=='list':
+        count=rng.randint(3,5)
+        rows=rng.choice((True,False))
+        color=rng.choice(PALETTE)
+        x=rng.uniform(.05,.3)
+        spacing=rng.uniform(.18,.27)
+        u=rng.randint(45,68)
+        v=rng.randint(12,25)
+        shapes=[]
+        for j in range(count):
+            y=(j-(count-1)/2)*spacing
+            if rows:
+                shapes.append(make('ring',*authored_position(x-.8,y),8,v=1,color=color))
+            shapes.append(make('bar',*authored_position(x,y),u,v=v,color=color))
     elif family in ('taper','arc'):
         count=rng.randint(4,7)
         start=rng.uniform(-.5,.5)
@@ -82,7 +97,7 @@ def sample(seed):
     else:
         shapes=[make('ring',x,y,radius,color=color),make('triangle',x+18,y-22,radius+4,color=rng.choice(PALETTE)),
                 make('point',x-36,y+30,color=rng.choice(PALETTE))]
-    if family not in ('stamps','taper','arc') and rng.random()<.5:
+    if family not in ('stamps','taper','arc','list') and rng.random()<.5:
         shapes=[with_value(s,3,rng.randrange(2)+2*rng.randrange(128)) if s.kind=='polygon'
                 else with_value(s,3,1) if s.kind=='ring' else s for s in shapes]
     if family=='pair' and seed%4==1:
@@ -313,6 +328,64 @@ def repeated_fills(target, view):
     return candidates
 
 
+def list_fills(target, view):
+    if view.vp<1:
+        return []
+    pixels=np.asarray(target)
+    mask=(pixels.max(axis=2)>64).astype(np.uint8)
+    count,labels,stats,centers=cv2.connectedComponentsWithStats(mask)
+    bars=[i for i in range(1,count) if stats[i,2]>=4*max(1,stats[i,3]) and stats[i,3]>=3]
+    if not 3<=len(bars)<=8:
+        return []
+    width,height=np.median(stats[bars,2:4],axis=0)
+    if np.max(np.abs(stats[bars,2:4]-(width,height)))>max(2,height*.16):
+        return []
+    bars.sort(key=lambda i:centers[i,1])
+    dots=[i for i in range(1,count) if i not in bars]
+    if dots and (len(dots)!=len(bars) or any(stats[i,2]>2*stats[i,3] for i in dots)):
+        return []
+    dots.sort(key=lambda i:centers[i,1])
+    if dots and any(abs(centers[d,1]-centers[b,1])>3 or centers[d,0]>=centers[b,0]
+                    for d,b in zip(dots,bars)):
+        return []
+
+    def inverse(point):
+        xy=(point+.5-128)/128*np.array([1,-1])
+        r=np.linalg.norm(xy)
+        return xy*(math.tan(r/view.vp)/(r*view.vu)) if r else xy
+
+    def radius(r):
+        return max(1,round(128*math.atan(math.tan(r/128/view.vp)/view.vu)))
+
+    def color(ids):
+        return tuple(np.round(np.median([np.percentile(pixels[labels==i],90,axis=0)
+                                        for i in ids],axis=0)).astype(int))
+
+    world=np.array([inverse(centers[i]) for i in bars])
+    rows=np.linspace(world[0],world[-1],len(bars))
+    if np.max(np.linalg.norm(world-rows,axis=1))>.035:
+        return []
+    u=radius(width/2)
+    if u>160:
+        return []
+    v=max(1,round(255*height/width))
+    bar_color=color(bars)
+    if dots:
+        offset=np.median([inverse(centers[i]) for i in dots]-world,axis=0)
+        bullet=radius(np.median(stats[dots,2:4])/2)
+        dot_color=color(dots)
+    options=[]
+    for thickness in (v,max(1,v-1)):
+        parts=[]
+        for row in rows:
+            if dots:
+                parts.append(make('ring',*authored_position(*(row+offset)),bullet,v=1,color=dot_color))
+            parts.append(make('bar',*authored_position(*row),u,v=thickness,color=bar_color))
+        if serialize(parts).count('=')==1:
+            options.append((parts,view))
+    return options
+
+
 def point_baseline(target):
     pixels=np.asarray(target)
     weights=pixels.max(axis=2)
@@ -338,6 +411,11 @@ def refine(target, renderer, proposals, budget=24, seed=0, camera=Camera(), fixe
         return min(scored.values(),key=lambda row:row[:2])
 
     consider(proposals[0],camera)
+    motif_views=(camera,) if fixed else LIST_VIEWS
+    for view in motif_views:
+        for shapes,view in list_fills(target,view):
+            if len(scored)<budget:
+                consider(shapes,view)
     views=(camera,) if fixed else (Camera(4,.25),Camera(2,.5))
     for view in views:
         for shapes,view in repeated_fills(target,view):
@@ -351,7 +429,8 @@ def refine(target, renderer, proposals, budget=24, seed=0, camera=Camera(), fixe
     for shapes in proposals[1:]:
         if len(scored)>=budget:
             break
-        consider(shapes,camera)
+        view=LIST_VIEWS[0] if not fixed and any(s.kind=='bar' for s in shapes) else camera
+        consider(shapes,view)
     if not fixed:
         # Change perspective and compensate scale near the center of the view.
         initial=strongest()[2]
@@ -371,7 +450,7 @@ def refine(target, renderer, proposals, budget=24, seed=0, camera=Camera(), fixe
             else:
                 vp=view.vp
                 vu=view.vu*rng.choice((.85,.95,1.05,1.15))
-            if .25<=vp<=4 and .25<=vu<=4:
+            if .125<=vp<=8 and .125<=vu<=8:
                 consider(shapes,Camera(vp,vu))
             continue
         i=rng.randrange(len(shapes))

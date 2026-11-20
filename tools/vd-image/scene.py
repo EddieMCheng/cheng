@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 
 SIZE = 256
 MAX_SHAPES = 32
-KINDS = ('point', 'line', 'ring', 'polygon', 'repeat', 'triangle')
+KINDS = ('point', 'line', 'ring', 'polygon', 'repeat', 'triangle', 'bar')
 
 
 @dataclass(frozen=True)
@@ -31,9 +31,11 @@ class Shape:
             raise ValueError('This shape has no v parameter')
         if self.kind == 'ring' and self.v not in (0,1,2):
             raise ValueError('Ring v must select outline, fill, or cutout')
+        if self.kind=='bar' and (not 1<=self.u<=160 or not self.v):
+            raise ValueError('A bar needs a half width from 1 to 160 and positive thickness')
         if self.kind == 'point' and self.u:
             raise ValueError('A point uses the viewport point size')
-        if self.kind in ('repeat', 'ring', 'polygon', 'triangle') and not self.u:
+        if self.kind in ('repeat', 'ring', 'polygon', 'triangle', 'bar') and not self.u:
             raise ValueError('Expected a nonzero extent')
 
     def values(self):
@@ -85,6 +87,10 @@ def child_form(s, center, radius=None):
         bx, by = position(min(255, s.x + s.u), s.v)
         dx, dy = (bx - x) * s.n / (s.n - 1) / 2, (by - y) * s.n / (s.n - 1) / 2
         child = 'p*-'+str(s.n)+prop('x', x+dx, dx)+prop('y', y+dy, dy)
+    elif s.kind=='bar':
+        radius=math.sqrt(2)*math.tan(s.u/128)
+        tilt=math.acos(s.v/255)/math.tau
+        child='bar*-4'+center+prop('u',radius)+'*.125v±.5'+prop('w',tilt)+'*7a'
     else:
         radius = math.tan(s.u / 128) if radius is None else radius
         if s.kind == 'triangle':
@@ -170,10 +176,42 @@ def repeated_child(parts):
     return None
 
 
+def repeated_motif(shapes):
+    """Recognize a sequence of two-part rows in their authored order."""
+    stride=2 if len(shapes)>=4 and shapes[0].kind=='ring' else 1
+    if len(shapes)<3 or len(shapes)%stride:
+        return None
+    rows=[shapes[i:i+stride] for i in range(0,len(shapes),stride)]
+    if any(row[-1].kind!='bar' or (stride==2 and row[0].kind!='ring') for row in rows):
+        return None
+    def signature(row):
+        return tuple((s.kind,*s.values()[2:]) for s in row)
+    if any(signature(row)!=signature(rows[0]) for row in rows):
+        return None
+    points=[[position(s.x,s.y) for s in row] for row in rows]
+    row_centers=[p[-1] for p in points]
+    parent=parent_spread(row_centers)
+    if parent is None:
+        return None
+    offsets=[tuple(a-b for a,b in zip(p,row_centers[0])) for p in points[0]]
+    if any(math.dist(d,tuple(a-b for a,b in zip(p,center)))>.018
+           for row,center in zip(points,row_centers) for d,p in zip(offsets,row)):
+        return None
+    parts=[]
+    for (dx,dy),s in zip(offsets,rows[0]):
+        offset=prop('x',-dy)+prop('y',dx)
+        color=''.join(prop(ch,v/255,default=1) for ch,v in zip('rgb',(s.r,s.g,s.b)))
+        parts.append(child_form(s,offset)+color)
+    return 'list*-'+str(len(rows))+parent+'*.25v='+'+'.join(parts)
+
+
 def serialize(shapes):
     if not 1 <= len(shapes) <= MAX_SHAPES or any(not isinstance(s, Shape) for s in shapes):
         raise ValueError(f'Expected 1 to {MAX_SHAPES} validated shapes')
-    names=dict(point='pt',line='line',ring='ring',polygon='poly',repeat='row',triangle='tri')
+    motif=repeated_motif(shapes)
+    if motif:
+        return motif
+    names=dict(point='pt',line='line',ring='ring',polygon='poly',repeat='row',triangle='tri',bar='band')
     groups=[]
     i=0
     while i<len(shapes):
@@ -195,7 +233,10 @@ def serialize(shapes):
                 break
         else:
             x,y=position(s.x,s.y)
-            groups.append(name+color+'='+child_form(s,prop('x',x)+prop('y',y)))
+            if s.kind=='bar':
+                groups.append(name+prop('x',x)+prop('y',y)+color+'*.25v='+child_form(s,''))
+            else:
+                groups.append(name+color+'='+child_form(s,prop('x',x)+prop('y',y)))
             i+=1
     return ','.join(groups)
 
@@ -208,8 +249,8 @@ class Camera:
     def __post_init__(self):
         for name in ('vp','vu'):
             value = getattr(self,name)
-            if type(value) not in (int,float) or not .25 <= value <= 4:
-                raise ValueError('VP and Vu must be finite numbers between .25 and 4')
+            if type(value) not in (int,float) or not .031 <= value <= 32:
+                raise ValueError('VP and Vu must be finite numbers between .031 and 32')
             object.__setattr__(self,name,round(value,3))
 
     def values(self):

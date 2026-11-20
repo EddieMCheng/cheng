@@ -17,7 +17,7 @@ from PIL import Image, ImageFilter
 from compare import CODEC_POLICY, TOLERANCE, compare, digest, error, features, load_image, smoke
 from render import PRESET, ROOT, Renderer
 from scene import MAX_SHAPES, Camera, Shape, document, serialize
-from search import FAMILIES, baseline, outline_baseline, point_baseline, refine, sample
+from search import FAMILIES, LIST_VIEWS, baseline, outline_baseline, point_baseline, refine, sample
 
 MAX_INPUT_BYTES=16*1024*1024
 Image.MAX_IMAGE_PIXELS=25_000_000
@@ -61,7 +61,8 @@ def generate(args, renderer):
                 first=args.seed+(FAMILIES.index(args.family)-args.seed)%len(FAMILIES)
                 seed=first+i*len(FAMILIES)
             family,split,shapes=sample(seed)
-            clean=renderer.render(shapes)
+            view=LIST_VIEWS[0] if family=='list' else Camera()
+            clean=renderer.render(shapes,view)
             target=clean
             augmented=seed%11==0 and i>0
             if augmented:
@@ -73,7 +74,7 @@ def generate(args, renderer):
             sha=digest(image)
             record={'seed':seed,'family':family,'split':split,'shapes':[s.record() for s in shapes],
                     'f':f,'image_sha256':sha,'augmented':augmented,'renderer':meta,'policy':policy,
-                    'comparison':report}
+                    'comparison':report,'camera':view.values(),'g':view.g()}
             if report['accepted'] and (f,sha) not in identities:
                 identities.add((f,sha))
                 filename='pair-'+sha+'.png'
@@ -116,7 +117,7 @@ def gemma(target, current, shapes, model):
                           'Point: u=v=n=0. Line: u,v are other endpoint, n=0. Triangle: u=radius,v=n=0. '
                           'Ring: u=radius,n=0,v=0 outline, 1 fill, 2 cutout. '
                           'Polygon: u=radius,n=3..12 sides,v=2*rotation+fill with rotation in 1/128 turns. Add 16 to n for a filled cutout. '
-                          'Repeat: u=positive width,v=end y,n=2..32. '
+                          'Repeat: u=positive width,v=end y,n=2..32. Bar: u=half width,v=thickness ratio times 255,n=0. '
                           'Put cutouts before the shapes they subtract from. Prefer compact repetition and at most 32 shapes. Current: '+json_text([s.record() for s in shapes])),
                'images':[base64.b64encode(png(im)).decode() for im in (target,current)]}]
     request=Request('http://127.0.0.1:11434/api/chat',data=json_text(

@@ -19,7 +19,7 @@ JXL_DISTANCES = (6, 2, .5)
 PALETTES = (2, 4, 16, 64, 256)
 RESAMPLING = Image.Resampling
 CODEC_POLICY = {
-    'version': 6, 'scales': SCALES, 'qualities': QUALITIES, 'jxl_distances': JXL_DISTANCES,
+    'version': 7, 'scales': SCALES, 'qualities': QUALITIES, 'jxl_distances': JXL_DISTANCES,
     'palettes': PALETTES, 'pillow': PIL.__version__, 'imagecodecs': imagecodecs.__version__,
     'opencv': cv2.__version__, 'tolerance': TOLERANCE, 'max_error': MAX_ERROR,
 }
@@ -146,6 +146,9 @@ def geometry_svg(shapes):
             nodes.append(f'<path stroke="{color}" stroke-width="2" d="M{s.x-1} {s.y}h2"/>')
         elif s.kind == 'line':
             nodes.append(f'<path stroke="{color}" d="M{s.x} {s.y} {s.u} {s.v}"/>')
+        elif s.kind=='bar':
+            half=s.u*s.v/255
+            nodes.append(f'<rect fill="{color}" x="{s.x-s.u}" y="{s.y-half:.2f}" width="{2*s.u}" height="{2*half:.2f}"/>')
         elif s.kind == 'ring':
             paint=f'fill="{color}"' if s.v else f'fill="none" stroke="{color}"'
             nodes.append(f'<circle {paint} cx="{s.x}" cy="{s.y}" r="{s.u}"/>')
