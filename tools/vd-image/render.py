@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from scene import SIZE, serialize
+from scene import SIZE, Camera, serialize
 
 ROOT = Path(__file__).resolve().parents[2]
 URL = 'http://vd.test/eddie/V.html'
@@ -62,17 +62,17 @@ class Renderer:
         self.page.wait_for_function('Boolean(window.gl && window.Gvert && window.Gfrag)', polling=25)
         self.calls = 0
 
-    def render(self, shapes):
+    def render(self, shapes, camera=Camera()):
         if self.page is None or self.calls >= 96:
             self.reset()
         self.calls += 1
         f = serialize(shapes)
-        result = self.page.evaluate('''async ({f,size}) => {
+        result = self.page.evaluate('''async ({f,size,camera}) => {
             const render = async () => {
                 G=[]; GV=[]; Gp=[]; GB=[]; GBd=[]; GD=[]; GE=[];
                 D=[]; E=[]; dvc=[]; F=f;
                 SW=SH=size; VS='2.0'; LS=1; VB=0; Bb=1; cl=1;
-                Vu=VP=Vzu=1; Vx=Vy=Vz=Vv=Vw=Vo=0; dT=0;
+                VP=camera.VP; Vu=camera.Vu; Vzu=1; Vx=Vy=Vz=Vv=Vw=Vo=0; dT=0;
                 V.width=V.height=U.width=U.height=size;
                 gl.viewport(0,0,size,size); gl.clearColor(0,0,0,1); gl.lineWidth(1);
                 Gvert=loadPointVertexShader();
@@ -89,7 +89,7 @@ class Renderer:
                     watchdog=setTimeout(()=>reject(Error('VD render timed out')),4000);
                 })]);
             } finally { clearTimeout(watchdog); }
-        }''', {'f': f, 'size': SIZE})
+        }''', {'f': f, 'size': SIZE, 'camera': camera.values()})
         return decode(base64.b64decode(result))
 
     def render_document(self, document, f):

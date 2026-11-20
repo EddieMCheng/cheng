@@ -16,7 +16,7 @@ from PIL import Image, ImageFilter
 
 from compare import CODEC_POLICY, TOLERANCE, compare, digest, error, features, load_image, smoke
 from render import PRESET, ROOT, Renderer
-from scene import MAX_SHAPES, Shape, document, serialize
+from scene import MAX_SHAPES, Camera, Shape, document, serialize
 from search import baseline, outline_baseline, point_baseline, refine, sample
 
 MAX_INPUT_BYTES=16*1024*1024
@@ -133,21 +133,21 @@ def inference(checkpoint, device):
     return lambda target: predict(net,target)
 
 
-def solve(target, renderer, predict, coach, budget):
+def solve(target, renderer, predict, coach, budget, camera=None):
     starts=[*outline_baseline(target),baseline(target)]
     if predict:
         starts.extend(predict(target))
     coach_status=None
     if coach:
-        first=renderer.render(starts[0])
+        first=renderer.render(starts[0],camera or Camera())
         try:
             starts.insert(1,gemma(target,first,starts[0],coach))
             coach_status='used'
         except (OSError, ValueError, TypeError, KeyError) as exc:
             coach_status=f'unavailable: {exc}'
         budget-=1
-    score,size,shapes,image=refine(target,renderer,starts,budget)
-    return shapes,image,coach_status
+    _,_,shapes,image,view=refine(target,renderer,starts,budget,camera=camera or Camera(),fixed=camera is not None)
+    return shapes,image,coach_status,view
 
 
 def convert(args, renderer):
@@ -157,14 +157,15 @@ def convert(args, renderer):
         raise ValueError('Input has no visible shape on the black VD canvas; use light or colored artwork')
     predict=inference(args.checkpoint,args.device)
     start=time.monotonic()
-    shapes,render,coach=solve(target,renderer,predict,args.gemma,args.budget)
+    shapes,render,coach,view=solve(target,renderer,predict,args.gemma,args.budget,args.camera)
     report=compare(target,render,shapes,renderer,args.image)
     f=serialize(shapes)
     args.output.mkdir(parents=True,exist_ok=True)
     (args.output/'image.f.txt').write_bytes(f.encode('utf-8'))
-    (args.output/'D_Image_VD.txt').write_text(document(f),encoding='utf-8')
+    (args.output/'image.g.txt').write_text(view.g()+'\n',encoding='utf-8')
+    (args.output/'D_Image_VD.txt').write_text(document(f,view),encoding='utf-8')
     render.save(args.output/'image.png')
-    report.update(partial=not report['quality_passed'],coach=coach,seconds=time.monotonic()-start,
+    report.update(camera=view.values(),g=view.g(),partial=not report['quality_passed'],coach=coach,seconds=time.monotonic()-start,
                   renderer=version(),policy=CODEC_POLICY,shapes=[s.record() for s in shapes])
     (args.output/'report.json').write_text(json_text(report)+'\n',encoding='utf-8')
     print(json_text(report))
@@ -193,7 +194,7 @@ def learn(args, renderer):
                 continue
             seen.add(sha)
             budget=args.budget//2
-            incumbent,original,_=solve(target,renderer,predict,None,budget)
+            incumbent,original,_,view=solve(target,renderer,predict,None,budget,args.camera)
             coach_status='renderer-search'
             proposals=[incumbent]
             if args.gemma:
@@ -202,7 +203,7 @@ def learn(args, renderer):
                     coach_status=args.gemma
                 except (OSError, ValueError, TypeError, KeyError) as exc:
                     coach_status=f'unavailable: {exc}'
-            score,size,shapes,render=refine(target,renderer,proposals,budget,seed=1)
+            score,size,shapes,render,view=refine(target,renderer,proposals,budget,seed=1,camera=view,fixed=args.camera is not None)
             original_score=error(features(target),original)
             original_size=len(serialize(incumbent).encode('utf-8'))
             improved=(score<original_score-.002 or
@@ -211,7 +212,7 @@ def learn(args, renderer):
             f=serialize(shapes)
             record={'family':'discovery','split':'train','f':f,'shapes':[s.record() for s in shapes],
                     'image_sha256':sha,'renderer':meta,'policy':CODEC_POLICY,'comparison':report,
-                    'coach':coach_status,'source_sha256':digest(path.read_bytes()),'improved':improved,
+                    'coach':coach_status,'camera':view.values(),'g':view.g(),'source_sha256':digest(path.read_bytes()),'improved':improved,
                     'incumbent':{'f_error':original_score,'f_bytes':original_size}}
             if improved and report['accepted']:
                 name='pair-'+sha+'.png'
@@ -250,10 +251,10 @@ def evaluate(args, renderer):
         points=point_baseline(target)
         for name,predict,coach in modes:
             start=time.monotonic()
-            shapes,render,coach_status=solve(target,renderer,predict,coach,args.budget)
+            shapes,render,coach_status,view=solve(target,renderer,predict,coach,args.budget,args.camera)
             seconds=time.monotonic()-start
             result.append({'image':str(path),'family':family,'mode':name,'seconds':seconds,
-                           'coach':coach_status,'point_baseline_bytes':len(serialize(points).encode()),
+                           'coach':coach_status,'camera':view.values(),'point_baseline_bytes':len(serialize(points).encode()),
                            'shape_count':len(shapes),**compare(target,render,shapes,renderer,original)})
     metrics={}
     for name,_,_ in modes:
@@ -280,6 +281,7 @@ def main(argv: Sequence[str] | None = None):
     render=commands.add_parser('render',help='Render a JSON array of typed shapes')
     render.add_argument('shapes',type=Path)
     render.add_argument('output',type=Path)
+    render.add_argument('--camera',nargs=2,type=float,metavar=('VP','VU'))
     gen=commands.add_parser('generate',help='Generate and filter a procedural corpus')
     gen.add_argument('output',type=Path)
     gen.add_argument('--attempts',type=positive,default=1000)
@@ -309,8 +311,14 @@ def main(argv: Sequence[str] | None = None):
         p.add_argument('--checkpoint',type=Path)
         p.add_argument('--gemma',nargs='?',const='gemma4:e4b')
         p.add_argument('--device',default='cpu')
+        p.add_argument('--camera',nargs=2,type=float,metavar=('VP','VU'),help='Use fixed G camera values instead of fitting them')
         p.add_argument('--budget',type=positive,default=24)
     args=parser.parse_args(argv)
+    if getattr(args,'camera',None) is not None:
+        try:
+            args.camera=Camera(*args.camera)
+        except ValueError as exc:
+            parser.error(str(exc))
     if getattr(args,'gemma',None) and args.budget<2:
         parser.error('--gemma needs a render budget of at least two')
     if args.command=='learn' and args.budget<4:
@@ -322,7 +330,7 @@ def main(argv: Sequence[str] | None = None):
     with Renderer() as renderer:
         if args.command=='render':
             shapes=[Shape(*row) for row in json.loads(args.shapes.read_text())]
-            renderer.render(shapes).save(args.output)
+            renderer.render(shapes,args.camera or Camera()).save(args.output)
             sys.stdout.write(serialize(shapes)+'\n')
         else:
             {'convert':convert,'evaluate':evaluate,'generate':generate,'learn':learn}[args.command](args,renderer)

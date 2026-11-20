@@ -31,7 +31,9 @@ The accepted-count target includes held-out cases. The training command uses onl
 
 Add `--checkpoint /tmp/vd-model.pt` to `convert` for model proposals. Add `--gemma` to `convert` or `evaluate` to compare local coaching. Harvest improved, byte-qualified programs into a separate directory with `learn /tmp/vd-discoveries fresh-icon.svg --holdout licensed-icon.svg --gemma`. Rebuild a model with `train ... --discoveries /tmp/vd-discoveries`. Exact normalized target hashes and held-out programs are excluded from the training split. Keep near-duplicates and asset families separated manually for real images.
 
-`convert` writes `image.f.txt`, the rendered `image.png`, editable `D_Image_VD.txt`, and `report.json`. To open the D file from a URL, place it beside `eddie/V.html` and use `?D_Image_VD`. Its G section contains only a comment, which replaces the default navigation program in older VD builds.
+`convert` writes `image.f.txt`, `image.g.txt`, the rendered `image.png`, editable `D_Image_VD.txt`, and `report.json`. To open the D file from a URL, place it beside `eddie/V.html` and use `?D_Image_VD`.
+
+Conversion, evaluation, and discovery fit two numeric G settings within the render budget. `VP` controls the projection and `Vu` controls scale. The fitted view is saved in G and reported for reproducibility. Use `--camera 2 .5` to pin a view, or `--camera 1 1` to use the original view. Synthetic generation still uses the fixed front view. The gate scores the camera-adjusted render against the original normalized target and counts only the UTF-8 F value. This can correct VD's radial distortion and overall scale. Arbitrary source-image warps and tilted views remain outside this fit.
 
 ## Byte gate
 

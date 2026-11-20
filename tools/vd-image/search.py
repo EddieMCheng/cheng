@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 from compare import TOLERANCE, error, features
-from scene import MAX_SHAPES, SIZE, Shape, position, serialize, with_value
+from scene import MAX_SHAPES, SIZE, Camera, Shape, position, serialize, with_value
 
 FAMILIES = ('element', 'pair', 'row', 'layers', 'radial', 'asymmetric')
 HELD_OUT = {'radial': 'validation', 'asymmetric': 'test'}
@@ -159,29 +159,51 @@ def point_baseline(target):
     return [make('point',i%SIZE,i//SIZE,color=pixels[i//SIZE,i%SIZE]) for i in flat] or baseline(target)
 
 
-def refine(target, renderer, proposals, budget=24, seed=0):
+def refine(target, renderer, proposals, budget=24, seed=0, camera=Camera(), fixed=False):
     rng=random.Random(seed)
     reference=features(target)
     scored={}
-    def consider(shapes):
-        key=serialize(shapes)
-        if key in scored:
-            return False
-        render=renderer.render(shapes)
-        scored[key]=(error(reference,render),len(key.encode()),shapes,render)
-        return True
+
+    def consider(shapes, view):
+        f=serialize(shapes)
+        key=f,view
+        if key not in scored:
+            render=renderer.render(shapes,view)
+            scored[key]=(error(reference,render),len(f.encode('utf-8')),shapes,render,view)
+
+    def strongest():
+        return min(scored.values(),key=lambda row:row[:2])
+
     for shapes in proposals[:budget]:
-        consider(shapes)
-    for _ in range(budget*4):
+        consider(shapes,camera)
+    if not fixed:
+        # Change perspective and compensate scale near the center of the view.
+        initial=strongest()[2]
+        for view in (Camera(2,.5),Camera(.75,1.333),Camera(1,.9),Camera(1,1.1)):
+            if len(scored)>=budget:
+                break
+            consider(initial,view)
+    for k in range(budget*4):
         if len(scored)>=budget:
             break
-        shapes=list(min(scored.values(),key=lambda row:row[:2])[2])
+        _,_,parts,_,view=strongest()
+        shapes=list(parts)
+        if not fixed and k%3==0:
+            if rng.random()<.5:
+                vp=view.vp*rng.choice((.8,.92,1.08,1.2))
+                vu=view.vu*view.vp/vp
+            else:
+                vp=view.vp
+                vu=view.vu*rng.choice((.85,.95,1.05,1.15))
+            if .25<=vp<=4 and .25<=vu<=4:
+                consider(shapes,Camera(vp,vu))
+            continue
         i=rng.randrange(len(shapes))
         if len(shapes)>1 and rng.random()<.18:
             shapes.pop(i)
         else:
             j=rng.choice((0,1,2,3,5,6,7))
             shapes[i]=with_value(shapes[i],j,shapes[i].values()[j]+rng.choice((-8,-4,-2,-1,1,2,4,8)))
-        consider(shapes)
-    best=min(row[0] for row in scored.values())
+        consider(shapes,view)
+    best=strongest()[0]
     return min((row for row in scored.values() if row[0]<=best+TOLERANCE),key=lambda row:(row[1],row[0]))

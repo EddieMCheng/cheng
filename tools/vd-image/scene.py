@@ -101,8 +101,27 @@ def serialize(shapes):
     return ','.join(groups)
 
 
-def document(f):
-    return 'D_Image_VD;SW:256;SH:256;VS:2.0;LS:1;VB:0;G://;F:' + f + ';\n'
+@dataclass(frozen=True)
+class Camera:
+    vp: float = 1
+    vu: float = 1
+
+    def __post_init__(self):
+        for name in ('vp','vu'):
+            value = getattr(self,name)
+            if type(value) not in (int,float) or not .25 <= value <= 4:
+                raise ValueError('VP and Vu must be finite numbers between .25 and 4')
+            object.__setattr__(self,name,round(value,3))
+
+    def values(self):
+        return {'VP':self.vp, 'Vu':self.vu}
+
+    def g(self):
+        return ','.join(key+'='+number(value) for key,value in self.values().items() if value!=1) or '//'
+
+
+def document(f, camera=Camera()):
+    return 'D_Image_VD;SW:256;SH:256;VS:2.0;LS:1;VB:0;G:'+camera.g()+';F:'+f+';\n'
 
 
 def with_value(shape, index, value):

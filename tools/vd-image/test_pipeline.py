@@ -7,8 +7,8 @@ import numpy as np
 
 from compare import compare, decision, error, features, smoke
 from render import Renderer
-from scene import Shape, document, serialize
-from search import fit_ring, sample
+from scene import Camera, Shape, document, serialize
+from search import fit_ring, refine, sample
 
 
 def alternative(size,error=0,fmt='PNG'):
@@ -16,6 +16,14 @@ def alternative(size,error=0,fmt='PNG'):
 
 
 class ByteGate(unittest.TestCase):
+    def test_camera_does_not_add_to_f_bytes(self):
+        f='ring=out*-48*.3u*0v±.5*3a'
+        view=Camera(2,.5)
+        self.assertIn(';G:VP=2,Vu=.5;F:'+f+';',document(f,view))
+        self.assertTrue(decision(f,0,[alternative(len(f.encode('utf-8')))])['accepted'])
+        with self.assertRaises(ValueError):
+            Camera(float('nan'),1)
+
     def test_strictly_smaller_rejects_and_utf8_counts(self):
         f='line=ln*0x±1'
         size=len(f.encode('utf-8'))
@@ -43,6 +51,18 @@ class ByteGate(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('VD_IMAGE_BROWSER_TEST'),'Set VD_IMAGE_BROWSER_TEST=1 for browser tests')
 class Browser(unittest.TestCase):
+    def test_inferred_camera_matches_target_and_round_trips(self):
+        with Renderer() as renderer:
+            shapes=[Shape('ring',183,162,40,0,0,255,255,255)]
+            view=Camera(2,.5)
+            target=renderer.render(shapes,view)
+            fixed=refine(target,renderer,[shapes],budget=3,fixed=True)
+            score,_,parts,render,inferred=refine(target,renderer,[shapes],budget=3)
+            self.assertLess(score,fixed[0])
+            self.assertEqual(inferred,view)
+            f=serialize(parts)
+            self.assertEqual(renderer.render_document(document(f,inferred),f).tobytes(),render.tobytes())
+
     def test_render_and_document_loader(self):
         with Renderer() as renderer:
             smoke(renderer)
