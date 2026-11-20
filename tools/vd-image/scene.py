@@ -1,0 +1,113 @@
+"""Bounded image-space primitives and the canonical VD serializer."""
+import math
+from dataclasses import dataclass, replace
+
+SIZE = 256
+MAX_SHAPES = 32
+KINDS = ('point', 'line', 'ring', 'polygon', 'repeat', 'triangle')
+
+
+@dataclass(frozen=True)
+class Shape:
+    kind: str
+    x: int
+    y: int
+    u: int
+    v: int
+    n: int
+    r: int
+    g: int
+    b: int
+
+    def __post_init__(self):
+        if self.kind not in KINDS or any(type(value) is not int or not 0 <= value < 256
+                                        for value in self.values()):
+            raise ValueError('Expected a supported shape and eight byte parameters')
+        limit = {'polygon': (3, 12), 'repeat': (2, 32)}.get(self.kind, (0, 0))
+        if not limit[0] <= self.n <= limit[1]:
+            raise ValueError('Invalid repetition or polygon count')
+        if self.kind in ('point', 'ring', 'polygon', 'triangle') and self.v:
+            raise ValueError('This shape has no v parameter')
+        if self.kind == 'point' and self.u:
+            raise ValueError('A point uses the viewport point size')
+        if self.kind in ('repeat', 'ring', 'polygon', 'triangle') and not self.u:
+            raise ValueError('Expected a nonzero extent')
+
+    def values(self):
+        return self.x, self.y, self.u, self.v, self.n, self.r, self.g, self.b
+
+    def record(self):
+        return [self.kind, *self.values()]
+
+
+def number(x):
+    s = f'{x:.3f}'.rstrip('0').rstrip('.')
+    if s in ('0', '-0'):
+        return '0'
+    return s.replace('0.', '.', 1) if s.startswith(('0.', '-0.')) else s
+
+
+def position(x, y):
+    x, y = (x - 128) / 128, (128 - y) / 128
+    radius = math.hypot(x, y)
+    stretch = math.tan(radius) / radius if radius else 1
+    return x * stretch, y * stretch
+
+
+def prop(name, base, spread=0, default=0):
+    amount = number(base)
+    variation = number(spread)
+    if variation == '0' and amount == number(default):
+        return ''
+    return '*' + ('' if amount == '1' else amount) + name + ('' if variation == '0' else '±' + variation)
+
+
+def line_parameters(x, y, u, v):
+    ax, ay = position(x, y)
+    bx, by = position(u, v)
+    return prop('x', bx, bx - ax) + prop('y', by, by - ay)
+
+
+def serialize(shapes):
+    if not 1 <= len(shapes) <= MAX_SHAPES or any(not isinstance(s, Shape) for s in shapes):
+        raise ValueError(f'Expected 1 to {MAX_SHAPES} validated shapes')
+    groups = []
+    for i, s in enumerate(shapes):
+        x, y = position(s.x, s.y)
+        color = ''.join(prop(ch, value / 255, default=1) for ch, value in zip('rgb', (s.r, s.g, s.b)))
+        name = dict(point='pt', line='line', ring='ring', polygon='poly', repeat='row', triangle='tri')[s.kind]
+        if i:
+            name += str(i)
+        center = prop('x', x) + prop('y', y)
+        if s.kind == 'point':
+            child = 'p' + center
+        elif s.kind == 'line':
+            child = 'ln*-2' + line_parameters(s.x, s.y, s.u, s.v) + '*2a'
+        elif s.kind == 'repeat':
+            bx, by = position(min(255, s.x + s.u), s.v)
+            dx, dy = (bx - x) * s.n / (s.n - 1) / 2, (by - y) * s.n / (s.n - 1) / 2
+            child = 'p*-'+str(s.n)+prop('x', x+dx, dx)+prop('y', y+dy, dy)
+        else:
+            radius = math.tan(s.u / 128)
+            if s.kind == 'triangle':
+                # VD's draw type 5 emits a triangle from three successive points.
+                child = 't*-3'+center+prop('u', radius)+'*.5v±.5*5a'
+            else:
+                count = 48 if s.kind == 'ring' else s.n
+                child = 'o*-' + str(count) + center + prop('u', radius) + '*0v±.5*3a'
+        # p, o, and t are reserved property names in the VD parser.
+        child = {'p':'pt', 'o':'out', 't':'tri'}.get(child[0], child[0]) + child[1:]
+        groups.append(name + color + '=' + child)
+    return ','.join(groups)
+
+
+def document(f):
+    return 'D_Image_VD;SW:256;SH:256;VS:2.0;LS:1;VB:0;G://;F:' + f + ';\n'
+
+
+def with_value(shape, index, value):
+    field = tuple(Shape.__dataclass_fields__)[index + 1]
+    try:
+        return replace(shape, **{field: min(255, max(0, value))})
+    except ValueError:
+        return shape

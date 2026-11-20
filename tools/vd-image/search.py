@@ -1,0 +1,161 @@
+"""Procedural curriculum, contour baseline, and VD-scored refinement."""
+import random
+
+import cv2
+import numpy as np
+
+from compare import TOLERANCE, error, features
+from scene import MAX_SHAPES, SIZE, Shape, serialize, with_value
+
+FAMILIES = ('element', 'pair', 'row', 'layers', 'radial', 'asymmetric')
+HELD_OUT = {'radial': 'validation', 'asymmetric': 'test'}
+PALETTE = ((255,255,255),(255,0,0),(0,255,0),(0,0,255),(255,255,0),(0,255,255),(255,0,255))
+
+
+def make(kind,x,y,u=0,v=0,n=0,color=(255,255,255)):
+    return Shape(kind,int(x),int(y),int(u),int(v),int(n),*(int(c) for c in color))
+
+
+def sample(seed):
+    rng=random.Random(seed)
+    family=FAMILIES[seed % len(FAMILIES)]
+    color=rng.choice(PALETTE)
+    x,y=rng.randint(78,178),rng.randint(78,178)
+    radius=rng.randint(8,45)
+    if family=='element':
+        kind=rng.choice(('point','line','ring','polygon','triangle'))
+        if kind=='point':
+            shapes=[make(kind,x,y,color=color)]
+        elif kind=='line':
+            shapes=[make(kind,x,y,rng.randint(16,240),rng.randint(16,240),color=color)]
+        else:
+            shapes=[make(kind,x,y,radius,n=rng.randint(3,12) if kind=='polygon' else 0,color=color)]
+    elif family=='row':
+        shapes=[make('repeat',rng.randint(32,80),y,rng.randint(60,140),rng.randint(84,170),rng.randint(4,16),color)]
+    elif family=='pair':
+        shapes=[make('ring',x-32,y,radius,color=color),make('ring',x+32,y,radius,color=rng.choice(PALETTE))]
+    elif family=='radial':
+        shapes=[make('polygon',x,y,r,0,u_n,rng.choice(PALETTE))
+                for r,u_n in ((radius,6),(radius+12,12))]
+    elif family=='layers':
+        shapes=[make('triangle',x,y,radius,color=color),make('line',x-36,y+10,x+37,y-15,color=rng.choice(PALETTE))]
+    else:
+        shapes=[make('ring',x,y,radius,color=color),make('triangle',x+18,y-22,radius+4,color=rng.choice(PALETTE)),
+                make('point',x-36,y+30,color=rng.choice(PALETTE))]
+    return family,HELD_OUT.get(family,'train'),shapes
+
+
+def baseline(target):
+    pixels=np.asarray(target)
+    quantized=np.asarray(target.quantize(colors=8).convert('RGB'))
+    shapes=[]
+    for color in np.unique(quantized.reshape(-1,3),axis=0):
+        if max(color)<24:
+            continue
+        binary=np.all(quantized==color,axis=2).astype(np.uint8)
+        count,labels,stats,centers=cv2.connectedComponentsWithStats(binary)
+        for i in range(1,count):
+            if stats[i,4]<2:
+                continue
+            y,x=np.nonzero(labels==i)
+            pts=np.stack((x,y),axis=1).astype(np.float32)
+            cx,cy=np.round(centers[i]).astype(int)
+            width,height=stats[i,2:4]
+            if max(width,height)<=3:
+                primitives=[make('point',cx,cy,color=color)]
+            else:
+                _,vectors,values=cv2.PCACompute2(pts,mean=None) if len(pts)>2 else (None,None,None)
+                if values is None or values.size<2 or values[1,0]<max(1,values[0,0]*.028):
+                    along=pts @ vectors[0] if vectors is not None else np.arange(len(pts))
+                    a,b=pts[along.argmin()],pts[along.argmax()]
+                    primitives=[make('line',*a,*b,color=color)]
+                else:
+                    mask=(labels==i).astype(np.uint8)
+                    contours,_=cv2.findContours(mask,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
+                    contour=max(contours,key=cv2.contourArea)
+                    vertices=cv2.approxPolyDP(contour,max(1.5,cv2.arcLength(contour,True)*.025),True)[:,0]
+                    radius=min(95,max(1,round((width+height)/4)))
+                    if len(vertices)==3 and len(pts)>width*height*.2:
+                        primitives=[make('triangle',cx,cy,radius,color=color)]
+                    elif len(vertices)>=7 and abs(width-height)<max(width,height)*.3:
+                        primitives=[make('ring',cx,cy,radius,color=color)]
+                    else:
+                        primitives=[make('line',*a,*b,color=color)
+                                    for a,b in zip(vertices,np.roll(vertices,-1,axis=0))]
+            shapes.extend((stats[i,4],s) for s in primitives)
+    shapes.sort(key=lambda pair:-pair[0])
+    if not shapes:
+        y,x=np.unravel_index(np.max(pixels,axis=2).argmax(),pixels.shape[:2])
+        return [make('point',x,y,color=pixels[y,x])]
+    return [s for _,s in shapes[:MAX_SHAPES]]
+
+
+def outline_baseline(target):
+    pixels=np.asarray(target)
+    mask=(pixels.max(axis=2)>40).astype(np.uint8)
+    count,labels,stats,_=cv2.connectedComponentsWithStats(mask)
+    regular, traced=[], []
+    for i in sorted(range(1,count),key=lambda index:-stats[index,4])[:8]:
+        _,_,w,h,area=stats[i]
+        if area<2:
+            continue
+        region=labels==i
+        contours,_=cv2.findContours(region.astype(np.uint8),cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
+        contour=max(contours,key=cv2.contourArea)
+        vertices=cv2.approxPolyDP(contour,max(1.5,cv2.arcLength(contour,True)*.024),True)[:,0]
+        (cx,cy),radius=cv2.minEnclosingCircle(contour)
+        color=tuple(np.percentile(pixels[region],85,axis=0).astype(int))
+        path=vertices[:16]
+        fallback=[make('line',*a,*b,color=color) for a,b in zip(path,np.roll(path,-1,axis=0))] if len(path)>=2 else []
+        if max(w,h)<=3:
+            shapes=[make('point',round(cx),round(cy),color=color)]
+        elif 3<=len(vertices)<=12 and .6<=w/h<=1.65:
+            if 6<=len(vertices)<=9 and abs(w-h)<=max(w,h)*.18:
+                kind,n='ring',0
+            elif len(vertices)==3 and area>cv2.contourArea(contour)*.7:
+                kind,n='triangle',0
+            else:
+                kind,n='polygon',len(vertices)
+            shapes=[make(kind,round(cx),round(cy),min(255,max(1,round(radius))),n=n,color=color)]
+        else:
+            shapes=fallback
+        regular.extend(shapes)
+        traced.extend(fallback or shapes)
+    return [p[:MAX_SHAPES] for p in (regular,traced) if p]
+
+
+def point_baseline(target):
+    pixels=np.asarray(target)
+    weights=pixels.max(axis=2)
+    flat=np.flatnonzero(weights.ravel()>24)
+    if len(flat)>MAX_SHAPES:
+        flat=flat[np.linspace(0,len(flat)-1,MAX_SHAPES,dtype=int)]
+    return [make('point',i%SIZE,i//SIZE,color=pixels[i//SIZE,i%SIZE]) for i in flat] or baseline(target)
+
+
+def refine(target, renderer, proposals, budget=24, seed=0):
+    rng=random.Random(seed)
+    reference=features(target)
+    scored={}
+    def consider(shapes):
+        key=serialize(shapes)
+        if key in scored:
+            return False
+        render=renderer.render(shapes)
+        scored[key]=(error(reference,render),len(key.encode()),shapes,render)
+        return True
+    for shapes in proposals[:budget]:
+        consider(shapes)
+    for _ in range(budget*4):
+        if len(scored)>=budget:
+            break
+        shapes=list(min(scored.values(),key=lambda row:row[:2])[2])
+        i=rng.randrange(len(shapes))
+        if len(shapes)>1 and rng.random()<.18:
+            shapes.pop(i)
+        else:
+            j=rng.choice((0,1,2,3,5,6,7))
+            shapes[i]=with_value(shapes[i],j,shapes[i].values()[j]+rng.choice((-8,-4,-2,2,4,8)))
+        consider(shapes)
+    best=min(row[0] for row in scored.values())
+    return min((row for row in scored.values() if row[0]<=best+TOLERANCE),key=lambda row:(row[1],row[0]))

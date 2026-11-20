@@ -1,0 +1,5 @@
+Pillow>=12,<13
+numpy>=2,<3
+opencv-python-headless>=4.12,<6
+playwright>=1.51,<2
+imagecodecs>=2025.3.30

@@ -4,3 +4,6 @@
 *.py
 *.bat
 .vscode
+# VD image tools are source; generated datasets and weights stay outside git.
+!tools/vd-image/*.py
+/tools/vd-image/__pycache__/

@@ -1,0 +1,73 @@
+import os
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from compare import compare, decision, smoke
+from render import Renderer
+from scene import Shape, document, serialize
+from search import sample
+
+
+def alternative(size,error=0,fmt='PNG'):
+    return {'bytes':size,'error':error,'format':fmt}
+
+
+class ByteGate(unittest.TestCase):
+    def test_strictly_smaller_rejects_and_utf8_counts(self):
+        f='line=ln*0x±1'
+        size=len(f.encode('utf-8'))
+        self.assertGreater(size,len(f))
+        self.assertFalse(decision(f,0,[alternative(size-1)])['accepted'])
+        self.assertTrue(decision(f,0,[alternative(size)])['accepted'])
+
+    def test_visual_quality_applies_to_both_sides(self):
+        f='ring'
+        records=[alternative(1,.13,'SVG'),alternative(9,.10,'JPEG')]
+        self.assertTrue(decision(f,.1,records)['accepted'])
+        self.assertEqual(decision(f,.1,records)['smallest']['format'],'JPEG')
+        self.assertFalse(decision(f,.4,[alternative(9,.4)])['accepted'])
+
+    def test_bounds_and_invalid_shapes(self):
+        for invalid in [('repeat',128,128,15,128,255,255,0,0),
+                        ('point',300,128,0,0,0,255,0,0),
+                        ('G_eval',128,128,0,0,0,255,0,0)]:
+            with self.subTest(invalid=invalid),self.assertRaises(ValueError):
+                Shape(*invalid)
+        point=Shape('point',128,128,0,0,0,255,255,255)
+        with self.assertRaises(ValueError):
+            serialize([point]*33)
+
+
+@unittest.skipUnless(os.environ.get('VD_IMAGE_BROWSER_TEST'),'Set VD_IMAGE_BROWSER_TEST=1 for browser tests')
+class Browser(unittest.TestCase):
+    def test_render_and_document_loader(self):
+        with Renderer() as renderer:
+            smoke(renderer)
+            for seed in (0,1,2,3,4,5):
+                with self.subTest(seed=seed):
+                    shapes=sample(seed)[2]
+                    f=serialize(shapes)
+                    image=renderer.render(shapes)
+                    self.assertIsNotNone(image.getbbox())
+                    self.assertEqual(renderer.render(shapes).tobytes(),image.tobytes())
+                    self.assertEqual(renderer.render_document(document(f),f).tobytes(),image.tobytes())
+
+    def test_triangle_renders_a_filled_shape(self):
+        with Renderer() as renderer:
+            image=renderer.render([Shape('triangle',128,128,40,0,0,255,255,255)])
+            self.assertGreater(sum(pixel[0]>0 for pixel in image.getdata()),1000)
+
+    def test_supplied_tiny_image_is_a_real_comparator(self):
+        shapes=sample(2)[2]
+        with Renderer() as renderer, TemporaryDirectory() as tmp:
+            image=renderer.render(shapes)
+            path=Path(tmp)/'target.webp'
+            image.save(path,format='WEBP',lossless=True)
+            result=compare(image,image,shapes,renderer,path)
+            self.assertEqual(result['f_error'],0)
+            self.assertLessEqual(result['smallest']['bytes'],path.stat().st_size)
+
+
+if __name__=='__main__':
+    unittest.main()
