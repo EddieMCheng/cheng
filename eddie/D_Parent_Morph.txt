@@ -1,0 +1,7 @@
+D_Parent_Morph;
+SW:256;SH:256;VS:4.0;
+G:VP=2,Vu=.5;
+F:keys=lo*-.1x*0g*0b*0a+mid*.19y*0r*0b*0a+hi*.1x*0r*0g*0a,
+range*.44y*2u=lo→hi*-5*.625d±.625*4a,
+order*-.06y*2u=lo.hi.mid*-5*.625d±.625*4a,
+stages*-5*-.12x±.6*-.55y*.225d±.375=lo→hi*-5*.25d±.25*4a

@@ -85,6 +85,39 @@ Parent or child `w` turns X/Z around Y, so a planar form can turn edge-on.
 under the camera. Try an oblique camera such as `Vw=.08,Vo=-.06` to make the
 depth visible. Both examples are in `D_Offset_Strips.txt`.
 
+## Morph a Child and Repeat the Morph
+
+Put shape values on named children, then reference them from another child.
+`lo.mid.hi` uses the written order. `lo→hi` visits all records between the two
+keys in F order, including the endpoints. `hi→lo` walks that range backward.
+Keep a range's keys contiguous. Use dots to skip or reorder keys. Position,
+color, radius, and rotation interpolate. The sampling child's `a` still selects
+how the result draws. Keys with `0a` can supply values without drawing.
+
+```text
+F:keys=lo*-.1x*0g*0b*0a+mid*.19y*0r*0b*0a+hi*.1x*0r*0g*0a,
+path=lo→hi*-5*.625d±.625*4a
+```
+
+With a child count of `-n`, samples run from `j=0` to `n-1` at `j/n`.
+`.5d±.5` samples `0,.2,.4,.6,.8` for a five-sample child. To include the last key
+exactly, use base and spread both equal to `n/(2*(n-1))`. A selector outside
+`[0,1]` extrapolates the first or last segment.
+
+Parent `d` adds to child `d`. For a single fixed-phase child, set `*0d±0` to
+leave all phase selection to the parent. For repeated strips, split the phase
+between both levels:
+
+```text
+F:stages*-5*-.12x±.6*-.55y*.225d±.375=lo→hi*-5*.25d±.25*4a
+```
+
+The parent starts the five copies at `0,.15,.3,.45,.6`. Each child samples a
+window from that start through `start+.4`, so the last copy reaches `1`.
+`D_Parent_Morph.txt` shows a contiguous range, a reordered dotted list, and
+these five staggered morph windows. Use the literal `→` in saved notation.
+The current F parser also accepts `->` and `-->`.
+
 For a compact bar proposal, start with a filled square and turn its parent:
 `F:plate*.2w=face*-4*.3u*.125v±.5*7a`. In a 256-pixel front view with
 `VP=4,Vu=.25`, the unturned square is 55×55 pixels and the tilted one is 17×58.

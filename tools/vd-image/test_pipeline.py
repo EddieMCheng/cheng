@@ -51,6 +51,42 @@ class ByteGate(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('VD_IMAGE_BROWSER_TEST'),'Set VD_IMAGE_BROWSER_TEST=1 for browser tests')
 class Browser(unittest.TestCase):
+    def test_morph_endpoints_and_parent_phase(self):
+        with Renderer() as renderer:
+            renderer.reset()
+            results=renderer.page.evaluate('''async () => {
+                const keys='keys=lo*-.1x*0g*0b*0a+mid*.19y*0r*0b*0a+hi*.1x*0r*0g*0a,';
+                const forms=[
+                    'path=lo.mid.hi*-5*.5d±.5*4a',
+                    'path=lo->hi*-5*.5d±.5*4a',
+                    'path=lo.hi.mid*-5*.625d±.625*4a',
+                    'path=hi→lo*-5*.625d±.625*4a',
+                    'tiles*-5*-.12x±.6*.375d±.625=lo→hi*0d±0',
+                    'tiles*-5*-.12x±.6*.225d±.375=lo→hi*-5*.25d±.25*4a',
+                ];
+                const results=[];
+                for (const form of forms) {
+                    G=[]; GV=[]; Gp=[]; GD=[]; GE=[]; D=[]; E=[]; dvc=[];
+                    F=keys+form;
+                    await F2DE(); DE2B(); draw();
+                    if (gl.getError()!==0||!Bdv.every(Number.isFinite)) throw Error('Invalid morph');
+                    DE2F();
+                    const rgb=dvc.flatMap((v,n)=>D[Np[n]][16]>0
+                        ? Array.from({length:v.length/6},(_,i)=>v.slice(i*6+3,i*6+6).map(x=>+x.toFixed(3))) : []);
+                    results.push({rgb,f:F});
+                }
+                return results;
+            }''')
+            rgb=[r['rgb'] for r in results]
+            self.assertEqual(rgb[0],[[1,0,0],[.6,.4,0],[.2,.8,0],[0,.8,.2],[0,.4,.6]])
+            self.assertEqual(rgb[0],rgb[1])
+            self.assertIn('=lo→hi',results[1]['f'])
+            self.assertEqual(rgb[2][::2],[[1,0,0],[0,0,1],[0,1,0]])
+            self.assertEqual(rgb[3],[[0,0,1],[0,.5,.5],[0,1,0],[.5,.5,0],[1,0,0]])
+            self.assertEqual(rgb[4],rgb[3][::-1])
+            self.assertEqual(rgb[5][::5],[[1,0,0],[.7,.3,0],[.4,.6,0],[.1,.9,0],[0,.8,.2]])
+            self.assertEqual(rgb[5][-1],[0,0,1])
+
     def test_draw_modes_and_offset_strip_document(self):
         with Renderer() as renderer:
             renderer.reset()

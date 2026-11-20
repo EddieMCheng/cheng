@@ -370,7 +370,7 @@ function updateL(){
 	L["#N-1"]=targetD.length-2
 	for(var j=0;j<targetD.length;j++){
 		var par=j-targetD[j][2]
-		var nm=targetD[j][0].split(".")[0].split("→")[0];
+		var name=targetD[j][0], nm=name.split('.')[0].split('→')[0]
 		var nNm = nm
 		var dp=0
 		while(L[nNm]>=0 || L[nNm+"_"+dp]){
@@ -383,7 +383,8 @@ function updateL(){
 		L[targetE[j][0]]=j
 		L[nNm]=j
 		L["#"+j]=j
-		targetD[j][0]=targetD[j][0].replace(nm,nNm)
+		// The alias can be unique without rewriting the first endpoint of a morph.
+		if(name===nm)targetD[j][0]=nNm
  	}
 }
 function DE2F(){
@@ -446,6 +447,7 @@ async function F2DE(){
 			await loadFileUrl(file,i,"F")
 		}
 	}
+	F=F.replace(/--?>/g,'→')
 	commas=F.split(",")
 	let partCount = F.split(/[,=+]/).length;
 	N=-1
@@ -1132,7 +1134,7 @@ function renderEditor(el,text,html,cursor){
 	if(document.activeElement==el)setCursorPosition(el,Math.min(cursor,text.length))
 }
 function formatFText(text,full){
-	text=replacer(text,/\r/g,"",/\+-/g,"±",/ /g,"_",/-->/g,"→")
+	text=replacer(text,/\r/g,"",/\+-/g,"±",/ /g,"_",/--?>/g,"→")
 	if(full)text=text.replace(/\n/g,"").replace(/,/g,",\n\n").replace(/=/g,"=\n").replace(/\+/g,"+\n")
 	return text
 }
