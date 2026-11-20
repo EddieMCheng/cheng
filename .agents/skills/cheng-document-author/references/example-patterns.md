@@ -41,6 +41,21 @@ samples `b + e*(2k/n - 1)` for `k = 1…n`. Consecutive copies are separated by
 or `z` for diagonal or 3D rows. VD projects these world coordinates afterward,
 so the screen spacing also depends on the G camera.
 
+The same sampling applies to `u` and `v`. Parent `u` scales each child's size
+and local offset. Keep the child centered when you want the size to change
+while an `x` spread controls the spacing. Parent `v` turns the child's local
+offset around the parent. Give the child a local `y` offset to put it on an
+arc. Use a round child when only the placement should change visually.
+
+```text
+F:taper*-4*-.125x±.5*.625u±.375=dot*-48*.05u*0v±.5*7a
+F:arc*-6*0v±.3=dot*-48*.55y*.05u*0v±.5*7a
+F:spiral*-8*.7u±.4*.25v±.5=dot*.6y
+```
+
+Combining `u` and `v` on an offset child produces a spiral. In the example,
+the eight world radii run from `.24` to `.66` in steps of `.06`.
+
 ## Clock And Cyclic Time
 
 `eddie/D_clock.txt` loads as `eddie/V.html?D_clock`. `E/Clock.txt` is the older folder form (`?E/Clock` or `?E_Clock`).

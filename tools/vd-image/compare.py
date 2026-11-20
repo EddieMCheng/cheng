@@ -19,7 +19,7 @@ JXL_DISTANCES = (6, 2, .5)
 PALETTES = (2, 4, 16, 64, 256)
 RESAMPLING = Image.Resampling
 CODEC_POLICY = {
-    'version': 5, 'scales': SCALES, 'qualities': QUALITIES, 'jxl_distances': JXL_DISTANCES,
+    'version': 6, 'scales': SCALES, 'qualities': QUALITIES, 'jxl_distances': JXL_DISTANCES,
     'palettes': PALETTES, 'pillow': PIL.__version__, 'imagecodecs': imagecodecs.__version__,
     'opencv': cv2.__version__, 'tolerance': TOLERANCE, 'max_error': MAX_ERROR,
 }

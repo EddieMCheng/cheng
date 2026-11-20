@@ -8,13 +8,19 @@ import numpy as np
 from compare import TOLERANCE, error, features
 from scene import MAX_SHAPES, SIZE, Camera, Shape, position, serialize, with_value
 
-FAMILIES = ('element', 'pair', 'row', 'layers', 'radial', 'asymmetric', 'stamps')
+FAMILIES = ('element', 'pair', 'row', 'layers', 'radial', 'asymmetric', 'stamps', 'taper', 'arc')
 HELD_OUT = {'radial': 'validation', 'asymmetric': 'test'}
 PALETTE = ((255,255,255),(255,0,0),(0,255,0),(0,0,255),(255,255,0),(0,255,255),(255,0,255))
 
 
 def make(kind,x,y,u=0,v=0,n=0,color=(255,255,255)):
     return Shape(kind,int(x),int(y),int(u),int(v),int(n),*(int(c) for c in color))
+
+
+def authored_position(x,y):
+    r=math.hypot(x,y)
+    k=math.atan(r)/r if r else 1
+    return min(255,max(0,round(128*(1+x*k)))),min(255,max(0,round(128*(1-y*k))))
 
 
 def sample(seed):
@@ -40,6 +46,25 @@ def sample(seed):
                 for r,u_n in ((radius,6),(radius+12,12))]
     elif family=='layers':
         shapes=[make('triangle',x,y,radius,color=color),make('line',x-36,y+10,x+37,y-15,color=rng.choice(PALETTE))]
+    elif family in ('taper','arc'):
+        count=rng.randint(4,7)
+        start=rng.uniform(-.5,.5)
+        direction=rng.choice((-1,1))
+        orbit=rng.uniform(.46,.78)
+        offset=rng.uniform(-.12,.12)
+        shapes=[]
+        for j in range(count):
+            step=j/(count-1)
+            if family=='arc':
+                angle=math.tau*(start+direction*step*.55)
+                px,py=orbit*math.sin(angle)+offset,orbit*math.cos(angle)
+                u=10
+            else:
+                angle=math.tau*start
+                fraction=(step-.5)*1.36
+                px,py=fraction*math.sin(angle)+offset,fraction*math.cos(angle)
+                u=round(128*math.atan(.035+step*.075))
+            shapes.append(make('ring',*authored_position(px,py),u,v=1,color=color))
     elif family=='stamps':
         count=rng.randint(3,7)
         u=rng.randint(6,25)
@@ -57,7 +82,7 @@ def sample(seed):
     else:
         shapes=[make('ring',x,y,radius,color=color),make('triangle',x+18,y-22,radius+4,color=rng.choice(PALETTE)),
                 make('point',x-36,y+30,color=rng.choice(PALETTE))]
-    if family!='stamps' and rng.random()<.5:
+    if family not in ('stamps','taper','arc') and rng.random()<.5:
         shapes=[with_value(s,3,rng.randrange(2)+2*rng.randrange(128)) if s.kind=='polygon'
                 else with_value(s,3,1) if s.kind=='ring' else s for s in shapes]
     if family=='pair' and seed%4==1:
@@ -200,8 +225,9 @@ def repeated_fills(target, view):
         return []
     sizes=stats[1:,2:4]
     w,h=np.median(sizes,axis=0)
-    if min(w,h)<4 or not .8<=w/h<=1.25 or np.max(np.abs(sizes-(w,h)))>max(3,w*.16):
+    if np.min(sizes)<4 or np.any((sizes[:,0]/sizes[:,1]<.8)|(sizes[:,0]/sizes[:,1]>1.25)):
         return []
+    uniform=np.max(np.abs(sizes-(w,h)))<=max(3,w*.16)
     forms=stats[1:,4]/(sizes[:,0]*sizes[:,1])
     if np.ptp(forms)>.14:
         return []
@@ -212,7 +238,7 @@ def repeated_fills(target, view):
     color=np.round(np.median(colors,axis=0)).astype(int)
     disk=np.median(forms)<.88
     radius=(w+h)/4*(1 if disk else math.sqrt(2))
-    if max(radius,np.linalg.norm(centers-128,axis=1).max())>=128*view.vp*math.pi/2:
+    if max(radius,sizes.max(),np.linalg.norm(centers-128,axis=1).max())>=128*view.vp*math.pi/2:
         return []
     # Fit world-space rows using the inverse of VD's radial projection.
     def inverse(point):
@@ -220,13 +246,12 @@ def repeated_fills(target, view):
         r=np.linalg.norm(xy)
         return xy*(math.tan(r/view.vp)/(r*view.vu)) if r else xy
 
-    def authored(point):
-        r=np.linalg.norm(point)
-        xy=point*(math.atan(r)/r) if r else point
-        return np.clip(np.rint(128+128*xy*np.array([1,-1])),0,255)
-
     world=np.array([inverse(c) for c in centers])
-    uu=max(1,round(128*math.atan(math.tan(radius/128/view.vp)/view.vu)))
+    def vd_radius(r):
+        return max(1,round(128*math.atan(math.tan(r/128/view.vp)/view.vu)))
+
+    uu=vd_radius(radius)
+    individual=[vd_radius(r) for r in sizes.mean(axis=1)/2*(1 if disk else math.sqrt(2))]
     candidates=[]
     for axis in (0,1):
         # Cluster along the other screen axis before fitting the world-space line.
@@ -245,11 +270,46 @@ def repeated_fills(target, view):
                 fitted=np.linspace(pts[0],pts[-1],len(row))
                 if np.max(np.linalg.norm(pts-fitted,axis=1))<.085:
                     pts=fitted
-            for point in pts:
-                x,y=authored(point)
-                parts.append(make('ring' if disk else 'polygon',x,y,uu,
+            for index,point in zip(row,pts):
+                x,y=authored_position(*point)
+                parts.append(make('ring' if disk else 'polygon',x,y,uu if uniform else individual[index],
                                   v=1 if disk else 33,n=0 if disk else 4,color=color))
         candidates.append((parts,view))
+    if disk:
+        # Infer disk size from its second moment after unprojecting the silhouette.
+        # Pixel bounding boxes underestimate disks compressed near the viewport edge.
+        for j in range(count-1):
+            y,x=np.nonzero(labels==j+1)
+            pts=(np.column_stack((x+.5,y+.5))-128)/128*np.array([1,-1])
+            dist=np.linalg.norm(pts,axis=1)
+            if dist.max()>=view.vp*math.pi/2:
+                continue
+            factors=np.divide(np.tan(dist/view.vp),dist,out=np.full_like(dist,1/view.vp),where=dist!=0)
+            pts*=factors[:,None]/view.vu
+            world[j]=pts.mean(axis=0)
+            radius=math.sqrt(2*np.square(pts-world[j]).sum(axis=1).mean())
+            individual[j]=max(1,round(128*math.atan(radius)))
+    if disk and uniform and count>=4:
+        # Put the seam of atan2 in the largest gap, so an arc crossing a turn is one sequence.
+        xy=world-world[0]
+        axis,_,rank,_=np.linalg.lstsq(2*xy,np.square(xy).sum(axis=1),rcond=None)
+        if rank==2:
+            phase=np.arctan2(*(xy-axis).T)
+            order=np.argsort(phase)
+            gap=np.diff(np.r_[phase[order],phase[order[0]]+math.tau])
+            order=np.roll(order,-int(gap.argmax())-1)
+            uu=round(float(np.median(individual)))
+            parts=[make('ring',*authored_position(*world[j]),uu,v=1,color=color) for j in order]
+            if serialize(parts).count('=')==1:
+                candidates.append((parts,view))
+    if not uniform:
+        # A diagonal gradient may never be clustered into horizontal or vertical rows.
+        axis=world[np.argmax(np.linalg.norm(world-world[0],axis=1))]-world[0]
+        order=np.argsort(world@axis)
+        parts=[make('ring' if disk else 'polygon',*authored_position(*world[j]),individual[j],
+                    v=1 if disk else 33,n=0 if disk else 4,color=color) for j in order]
+        if serialize(parts).count('=')==1:
+            candidates.append((parts,view))
     return candidates
 
 
@@ -282,6 +342,11 @@ def refine(target, renderer, proposals, budget=24, seed=0, camera=Camera(), fixe
     for view in views:
         for shapes,view in repeated_fills(target,view):
             if len(scored)<budget:
+                consider(shapes,view)
+    if not fixed:
+        for shapes,view in repeated_fills(target,camera):
+            parent,_,child=serialize(shapes).partition('=')
+            if len(scored)<budget and ',' not in child and ('u±' in parent or 'v±' in parent):
                 consider(shapes,view)
     for shapes in proposals[1:]:
         if len(scored)>=budget:

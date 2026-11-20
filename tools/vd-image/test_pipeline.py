@@ -51,6 +51,23 @@ class ByteGate(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get('VD_IMAGE_BROWSER_TEST'),'Set VD_IMAGE_BROWSER_TEST=1 for browser tests')
 class Browser(unittest.TestCase):
+    def test_parent_size_and_turn_spreads_round_trip(self):
+        with Renderer() as renderer:
+            for seed,axis in ((7,'u'),(8,'v')):
+                with self.subTest(axis=axis):
+                    parts=sample(seed)[2]
+                    f=serialize(parts)
+                    parent,child=f.split('=')
+                    self.assertIn(axis+'±',parent)
+                    image=renderer.render(parts)
+                    self.assertIsNotNone(image.getbbox())
+                    self.assertEqual(image.tobytes(),renderer.render_document(document(f),f).tobytes())
+                    score,_,fitted,_,_=refine(image,renderer,[[parts[0]]],budget=24)
+                    parent,child=serialize(fitted).split('=')
+                    self.assertIn(axis+'±',parent)
+                    self.assertNotIn(',',child)
+                    self.assertLess(score,.05)
+
     def test_filled_dots_emit_one_parent_with_even_centers(self):
         with Renderer() as renderer:
             shapes=[Shape('ring',x,128,12,1,0,255,255,255) for x in (80,128,176)]

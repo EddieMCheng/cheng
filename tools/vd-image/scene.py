@@ -75,7 +75,7 @@ def line_parameters(x, y, u, v):
     return prop('x', bx, bx - ax) + prop('y', by, by - ay)
 
 
-def child_form(s, center):
+def child_form(s, center, radius=None):
     if s.kind == 'point':
         child = 'p' + center
     elif s.kind == 'line':
@@ -86,7 +86,7 @@ def child_form(s, center):
         dx, dy = (bx - x) * s.n / (s.n - 1) / 2, (by - y) * s.n / (s.n - 1) / 2
         child = 'p*-'+str(s.n)+prop('x', x+dx, dx)+prop('y', y+dy, dy)
     else:
-        radius = math.tan(s.u / 128)
+        radius = math.tan(s.u / 128) if radius is None else radius
         if s.kind == 'triangle':
             # VD's draw type 5 emits a triangle from three successive points.
             child = 't*-3'+center+prop('u', radius)+'*.5v±.5*5a'
@@ -101,17 +101,73 @@ def child_form(s, center):
     return child
 
 
-def parent_spread(centers):
-    n=len(centers)
-    start,end=centers[0],centers[-1]
+def spread_properties(axes, places, tolerance=.012):
+    n=len(places)
+    start,end=places[0],places[-1]
     step=tuple((z-a)/(n-1) for a,z in zip(start,end))
-    if math.hypot(*step)<.002:
+    if any(math.dist(p,tuple(a+j*d for a,d in zip(start,step)))>tolerance
+           for j,p in enumerate(places)):
         return None
-    if any(math.dist(p,tuple(a+j*d for a,d in zip(start,step)))>.012
-           for j,p in enumerate(centers)):
+    return ''.join(prop(axis,z-d*n/2,d*n/2,default=int(axis=='u'))
+                   for axis,z,d in zip(axes,end,step))
+
+
+def parent_spread(centers):
+    if math.dist(centers[0],centers[-1])<.002*(len(centers)-1):
         return None
-    spread=tuple(d*n/2 for d in step)
-    return ''.join(prop(axis,z-e,e) for axis,z,e in zip('xy',end,spread))
+    return spread_properties('xy',centers)
+
+
+def arc_spread(centers):
+    # Subtract the first point before solving for the circle center.
+    x0,y0=centers[0]
+    ax,ay=(v-u for v,u in zip(centers[len(centers)//2],centers[0]))
+    bx,by=(v-u for v,u in zip(centers[-1],centers[0]))
+    det=2*(ax*by-ay*bx)
+    if abs(det)<1e-5:
+        return None
+    a,b=ax*ax+ay*ay,bx*bx+by*by
+    x,y=x0+(a*by-b*ay)/det,y0+(ax*b-bx*a)/det
+    radius=math.hypot(x0-x,y0-y)
+    if not .04<=radius<=1.75:
+        return None
+    if any(abs(math.hypot(px-x,py-y)-radius)>.012 for px,py in centers):
+        return None
+    turns=[]
+    for px,py in centers:
+        t=math.atan2(px-x,py-y)/math.tau
+        if turns:
+            t+=round(turns[-1]-t)
+        turns.append(t)
+    if not .1<=abs(turns[-1]-turns[0])<=.98:
+        return None
+    sweep=spread_properties('v',[(t,) for t in turns],tolerance=.012/max(radius,.2)/math.tau)
+    if sweep is None:
+        return None
+    return prop('x',x)+prop('y',y)+sweep, prop('y',radius)
+
+
+def repeated_child(parts):
+    s=parts[0]
+    centers=[position(p.x,p.y) for p in parts]
+    linear=parent_spread(centers)
+    if all(p.u==s.u for p in parts):
+        if linear is not None:
+            return linear,child_form(s,'')
+        if len(parts)>=3 and (s.kind=='point' or s.kind=='ring'):
+            arc=arc_spread(centers)
+            if arc:
+                return arc[0],child_form(s,arc[1])
+    elif linear is not None and len(parts)>=3:
+        # Normalize the child's radius so the parent's u scales every copy.
+        radii=[math.tan(p.u/128) for p in parts]
+        unit=max(radii)
+        if min(radii)<=0 or unit<=0:
+            return None
+        scale=spread_properties('u',[(r/unit,) for r in radii],tolerance=.012/unit)
+        if scale is not None:
+            return linear+scale,child_form(s,'',unit)
+    return None
 
 
 def serialize(shapes):
@@ -127,14 +183,14 @@ def serialize(shapes):
         end=i+1
         if s.kind in ('point','ring','polygon','triangle') and not s.cutout:
             # Additive copies commute, but never move a group across a cutout.
-            signature=(s.kind,*s.values()[2:])
-            while end<len(shapes) and (shapes[end].kind,*shapes[end].values()[2:])==signature:
+            signature=(s.kind,*s.values()[3:])
+            while end<len(shapes) and (shapes[end].kind,*shapes[end].values()[3:])==signature:
                 end+=1
         for count in range(end-i,1,-1):
-            places=[position(part.x,part.y) for part in shapes[i:i+count]]
-            spread=parent_spread(places)
-            if spread is not None:
-                groups.append(name+'*-'+str(count)+spread+color+'='+child_form(s,''))
+            fit=repeated_child(shapes[i:i+count])
+            if fit is not None:
+                spread,child=fit
+                groups.append(name+'*-'+str(count)+spread+color+'='+child)
                 i+=count
                 break
         else:
