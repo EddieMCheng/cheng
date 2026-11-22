@@ -169,7 +169,20 @@ def predict(model,image,beam=4):
     return answers
 
 
-def train(directory, checkpoint, epochs, batch, device, seed, discoveries=()):
+def ordinal_loss(output, target):
+    """Give credit to nearby x, y, radius, and RGB values during training."""
+    log_probs = output.log_softmax(-1)
+    exact = -log_probs.gather(-1,target.unsqueeze(-1)).squeeze(-1)
+    positions = torch.arange(target.size(1),device=target.device)%9
+    coordinate = (positions>=1)&(positions<=3)
+    continuous = (target<256) & (coordinate | (positions>=6))
+    offsets = torch.tensor([-4,-2,2,4],device=target.device)
+    neighbors = (target[continuous].unsqueeze(-1)+offsets).clamp(0,255)
+    nearby = -log_probs[continuous].gather(-1,neighbors).mean(-1)
+    return exact[target!=PAD].sum()+.2*(nearby-exact[continuous]).sum()
+
+
+def train(directory, checkpoint, epochs, batch, device, seed, discoveries=(), ordinal=False):
     torch.manual_seed(seed)
     torch.set_num_threads(min(4,torch.get_num_threads()))
     train_set=Pairs(directory,'train',discoveries)
@@ -191,7 +204,7 @@ def train(directory, checkpoint, epochs, batch, device, seed, discoveries=()):
                 images,seq=images.to(device),seq.to(device)
                 output=model(images,seq[:,:-1])
                 y=seq[:,1:]
-                loss=criterion(output.flatten(0,1),y.flatten())
+                loss = ordinal_loss(output,y) if update and ordinal else criterion(output.flatten(0,1),y.flatten())
                 n=int((y!=PAD).sum())
                 if update:
                     optimizer.zero_grad()
@@ -208,9 +221,11 @@ def train(directory, checkpoint, epochs, batch, device, seed, discoveries=()):
         if b<best:
             best=b
             checkpoint.parent.mkdir(parents=True,exist_ok=True)
+            pending = checkpoint.with_suffix(checkpoint.suffix+'.pending')
             torch.save({'version':2,'state':model.state_dict(),'training_pairs':len(train_set),
                         'validation_pairs':len(val_set),'epoch':epoch+1,
-                        'training_images':sorted(train_set.fingerprints)},checkpoint)
+                        'training_images':sorted(train_set.fingerprints),'ordinal':ordinal},pending)
+            pending.replace(checkpoint)
 
 
 def load(checkpoint,device):

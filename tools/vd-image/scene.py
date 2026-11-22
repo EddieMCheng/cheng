@@ -49,8 +49,10 @@ class Shape:
         return self.kind=='ring' and self.v==2 or self.kind=='polygon' and self.n>=16
 
 
-def number(x):
-    s = f'{x:.3f}'.rstrip('0').rstrip('.')
+def number(x, places=3):
+    s = f'{x:.{places}f}'
+    if '.' in s:
+        s = s.rstrip('0').rstrip('.')
     if s in ('0', '-0'):
         return '0'
     return s.replace('0.', '.', 1) if s.startswith(('0.', '-0.')) else s
@@ -63,10 +65,10 @@ def position(x, y):
     return x * stretch, y * stretch
 
 
-def prop(name, base, spread=0, default=0):
-    amount = number(base)
-    variation = number(spread)
-    if variation == '0' and amount == number(default):
+def prop(name, base, spread=0, default=0, *, places=3):
+    amount = number(base, places)
+    variation = number(spread, places)
+    if variation == '0' and amount == number(default, places):
         return ''
     return '*' + ('' if amount == '1' else amount) + name + ('' if variation == '0' else '±' + variation)
 
@@ -245,23 +247,53 @@ def serialize(shapes):
 class Camera:
     vp: float = 1
     vu: float = 1
+    vs: float = 2
+    vb: float = 0
+    bb: int = 1
 
     def __post_init__(self):
-        for name in ('vp','vu'):
+        for name, minimum in (('vp', .031), ('vu', .000001)):
             value = getattr(self,name)
-            if type(value) not in (int,float) or not .031 <= value <= 32:
-                raise ValueError('VP and Vu must be finite numbers between .031 and 32')
+            if type(value) not in (int,float) or not minimum <= value <= 32:
+                raise ValueError(f'{name.upper()} must be a finite number between {minimum:g} and 32')
+            object.__setattr__(self,name,round(value,12 if value<.031 else 3))
+        for name, minimum in (('vs', .001), ('vb', 0)):
+            value = getattr(self, name)
+            if type(value) not in (int,float) or not math.isfinite(value) or value < minimum:
+                raise ValueError('VS must be positive and VB must be nonnegative, both finite')
             object.__setattr__(self,name,round(value,3))
+        if type(self.bb) is not int or self.bb not in (0, 1):
+            raise ValueError('Bb must select opaque or additive rendering')
 
     def values(self):
-        return {'VP':self.vp, 'Vu':self.vu}
+        values = {'VP':self.vp, 'Vu':self.vu}
+        if self.vs != 2:
+            values['VS'] = self.vs
+        if self.vb:
+            values['VB'] = self.vb
+        if self.bb == 0:
+            values['Bb'] = 0
+        return values
+
+    def point_size(self):
+        literal = number(self.vs)
+        return literal if '.' in literal else literal+'.0'
 
     def g(self):
-        return ','.join(key+'='+number(value) for key,value in self.values().items() if value!=1) or '//'
+        rules = [key+'='+number(value,12 if value<.031 else 3)
+                 for key,value in (('VP', self.vp), ('Vu', self.vu)) if value != 1]
+        if self.vs != 2:
+            rules.append("VS='"+self.point_size()+"'")
+        if self.vb:
+            rules.append('VB='+number(self.vb))
+        if self.bb == 0:
+            rules.append('Bb=0')
+        return ','.join(rules) or '//'
 
 
 def document(f, camera=Camera()):
-    return 'D_Image_VD;SW:256;SH:256;VS:2.0;LS:1;VB:0;G:'+camera.g()+';F:'+f+';\n'
+    return ('D_Image_VD;SW:256;SH:256;VS:'+camera.point_size()+';LS:1;VB:'+number(camera.vb)
+            +('' if camera.bb else ';Bb:0')+';G:'+camera.g()+';F:'+f+';\n')
 
 
 def with_value(shape, index, value):

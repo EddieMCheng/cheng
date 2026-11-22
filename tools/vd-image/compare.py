@@ -166,13 +166,26 @@ def geometry_svg(shapes):
     return svg(nodes)
 
 
-def competitors(target, shapes, renderer, source=None, render=None):
+def source_encodings(source):
+    raw = source.read_bytes()
+    yield source.suffix.upper().lstrip('.'), 'supplied', raw
+    if source.suffix.lower() == '.svg':
+        yield 'SVGZ', 'supplied-gzip', gzip.compress(raw, compresslevel=9, mtime=0)
+
+
+def competitors(target, shapes, renderer, source=None, render=None, geometry=()):
     if source is not None:
-        raw = source.read_bytes()
-        yield source.suffix.upper().lstrip('.'), 'supplied', raw, load_image(raw, source.suffix, renderer)
-    vectors=[('geometry',geometry_svg(shapes)),
-             *((f'trace-{colors}-{eps}',traced_svg(target,colors,eps))
-               for colors in (4,16) for eps in (.5,1.5))]
+        encodings = source_encodings(source)
+        fmt, variant, raw = next(encodings)
+        decoded = load_image(raw, source.suffix, renderer)
+        yield fmt, variant, raw, decoded
+        for fmt, variant, raw in encodings:
+            yield fmt, variant, raw, decoded
+    vectors=list(geometry)
+    if shapes is not None:
+        vectors.append(('geometry', geometry_svg(shapes)))
+    vectors.extend((f'trace-{colors}-{eps}',traced_svg(target,colors,eps))
+                   for colors in (4,16) for eps in (.5,1.5))
     for (name,raw), image in zip(vectors,renderer.svg_batch([v[1] for v in vectors]),strict=True):
         yield 'SVG', name, raw, image
         yield 'SVGZ', name, gzip.compress(raw,compresslevel=9,mtime=0), image
@@ -196,11 +209,15 @@ def decision(f, f_error, alternatives, max_error=MAX_ERROR):
 
 
 def compare(target, render, shapes, renderer, source=None, max_error=MAX_ERROR):
+    return compare_f(target, render, serialize(shapes), renderer, source, max_error, shapes)
+
+
+def compare_f(target, render, f, renderer, source=None, max_error=MAX_ERROR, shapes=None, geometry=()):
     reference = features(target)
     f_error = error(reference, render)
     def candidates():
         ceiling = float('inf')
-        for fmt,variant,raw,decoded in competitors(target,shapes,renderer,source,render):
+        for fmt,variant,raw,decoded in competitors(target,shapes,renderer,source,render,geometry):
             if len(raw)>ceiling:
                 continue
             delta=error(reference,decoded)
@@ -208,7 +225,7 @@ def compare(target, render, shapes, renderer, source=None, max_error=MAX_ERROR):
                 ceiling=len(raw)
                 yield {'format':fmt,'variant':variant,'bytes':len(raw),'error':delta,'sha256':digest(raw)}
     records=candidates()
-    return decision(serialize(shapes),f_error,records,max_error)
+    return decision(f,f_error,records,max_error)
 
 
 def smoke(renderer):

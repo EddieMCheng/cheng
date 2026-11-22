@@ -9,12 +9,13 @@ import sys
 import time
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from urllib.request import ProxyHandler, Request, build_opener
 
 from PIL import Image, ImageFilter
 
-from compare import CODEC_POLICY, TOLERANCE, compare, digest, error, features, load_image, smoke
+from compare import CODEC_POLICY, TOLERANCE, compare, compare_f, digest, error, features, load_image, smoke, source_encodings
 from render import PRESET, ROOT, Renderer
 from scene import MAX_SHAPES, Camera, Shape, document, serialize
 from search import FAMILIES, LIST_VIEWS, baseline, outline_baseline, point_baseline, refine, sample
@@ -163,9 +164,152 @@ def convert(args, renderer):
         raise ValueError('Input has no visible shape on the black VD canvas; use light or colored artwork')
     predict=inference(args.checkpoint,args.device)
     start=time.monotonic()
-    shapes,render,coach,view=solve(target,renderer,predict,args.gemma,args.budget,args.camera)
-    report=compare(target,render,shapes,renderer,args.image)
+    grouped = None
+    grouped_method = None
+    candidate = None
+    candidate_camera = None
+    candidate_report = None
+    regular_budget = args.budget
+    mixed_renders = standalone = 0
+    composition_renders = 0
+    composition = None
+    composition_camera = None
+    fleet_vectors = ()
+    morph_checkpoint = getattr(args, 'morph_checkpoint', None)
+    composed_radial = getattr(args, 'composed_radial', False) or morph_checkpoint is not None
+    subject_method = None
+    if getattr(args, 'cable_bridge', False):
+        subject_method = 'cable-bridge'
+    elif getattr(args, 'fish_school', False):
+        subject_method = 'fish-school'
+    elif getattr(args, 'wheeled_fleets', False):
+        subject_method = 'wheeled-fleets'
+    subject_report = None
+    decoder = None
+    if morph_checkpoint is not None:
+        from morph_model import load
+        decoder = load(morph_checkpoint)
+    lattice_checkpoint = getattr(args, 'lattice_checkpoint', None)
+    fit_strokes = getattr(args, 'fit_lattice_strokes', False)
+    lattice_search = bool(lattice_checkpoint or getattr(args, 'lattice_search', False) or fit_strokes)
+    if getattr(args, 'grouped_signals', False):
+        import signal_groups as grouped
+        grouped_method = 'grouped-signals'
+    elif getattr(args, 'grouped_radial', False):
+        import radial_groups as grouped
+        grouped_method = 'grouped-radial'
+    elif getattr(args, 'grouped_mixed', False) or lattice_search or composed_radial or subject_method:
+        import mixed_groups as grouped
+        import motif_groups, panel_groups
+        grouped_method = 'grouped-mixed'
+        reserve = 2 if args.gemma else 1
+        budget = min(args.budget // 2, args.budget - reserve)
+        mixed = None
+        if budget:
+            byte_limit = min(len(raw) for _, _, raw in source_encodings(args.image))
+            if composed_radial:
+                import composed_radial as composition_fitter
+                if args.camera in (None, composition_fitter.CAMERA):
+                    limit = min(3, max(1, budget//2))
+                    composition, composition_renders = composition_fitter.fit(
+                        target, renderer, args.image, limit, byte_limit, decoder)
+            elif subject_method:
+                if subject_method=='wheeled-fleets':
+                    import wheeled_fleets as composition_fitter
+                    subject_trial, composition_renders, composition_camera, fleet_vectors = composition_fitter.fit(
+                        target, renderer, args.image, min(6, budget), args.camera)
+                else:
+                    subject_trial = None
+                    if subject_method=='cable-bridge':
+                        import cable_bridge as composition_fitter
+                    else:
+                        import fish_school as composition_fitter
+                    if args.camera in (None, composition_fitter.CAMERA):
+                        limit = min(3, max(1, budget//2))
+                        subject_trial, composition_renders = composition_fitter.fit(target, renderer, args.image, limit)
+                if subject_trial:
+                    subject_report = subject_trial[-1]
+                    if subject_report['accepted']:
+                        composition = subject_trial
+            budget -= composition_renders
+            if not composition and budget and args.camera in (None, grouped.CAMERA):
+                mixed = grouped.fit(target, renderer, budget, byte_limit)
+                candidate_camera = grouped.CAMERA
+            if not composition and not mixed and budget and args.camera in (None, panel_groups.CAMERA):
+                mixed = panel_groups.fit(target, renderer, budget, byte_limit)
+                candidate_camera = panel_groups.CAMERA
+        if composition:
+            f, image, parents, candidate_report = composition
+            candidate = (f, image, parents, ())
+            candidate_camera = composition_camera or composition_fitter.CAMERA
+            standalone = sum(p['children'] for p in parents if p['copies']==1)
+        elif mixed:
+            candidate, mixed_renders, standalone = mixed
+        elif budget and args.camera in (None, motif_groups.CAMERA):
+            proposals = ()
+            if lattice_search:
+                import numpy as np
+                from lattice_ranker import heuristic, layouts, load
+                rank = load(lattice_checkpoint) if lattice_checkpoint else heuristic
+                proposals = layouts(np.asarray(target), motif_groups.SCALE, rank)
+            stroke_budget = min(2, args.budget-budget-composition_renders-reserve) if fit_strokes else 0
+            motif, mixed_renders = motif_groups.fit(target, renderer, args.image, budget, byte_limit,
+                                                   proposals, stroke_budget)
+            if motif:
+                f, image, parents, candidate_report = motif
+                candidate = (f, image, parents, ())
+                candidate_camera = motif_groups.CAMERA
+                if style := candidate_report.get('point_style'):
+                    candidate_camera = replace(candidate_camera, vs=style['VS'], vb=style['VB'])
+                standalone = sum(p['children'] for p in parents if p['copies']==1)
+        mixed_renders += composition_renders
+        regular_budget -= mixed_renders
+    shapes,render,coach,view=solve(target,renderer,predict,args.gemma,regular_budget,args.camera)
     f=serialize(shapes)
+    report=compare_f(target,render,f,renderer,args.image,shapes=shapes,geometry=fleet_vectors)
+    if grouped:
+        method = 'primitives'
+        if grouped_method != 'grouped-mixed' and args.camera in (None, grouped.CAMERA):
+            candidate = grouped.fit(target, renderer, args.budget)
+            candidate_camera = grouped.CAMERA
+        if candidate:
+            grouped_f, grouped_image, parents, vectors = candidate
+            grouped_report = candidate_report or compare_f(target, grouped_image, grouped_f, renderer,
+                                                              args.image, geometry=(*vectors,*fleet_vectors))
+            if candidate_report and fleet_vectors and not composition:
+                check = compare_f(target,grouped_image,grouped_f,renderer,args.image,geometry=fleet_vectors)
+                if check['smallest']['bytes'] < grouped_report['smallest']['bytes']:
+                    grouped_report = {**grouped_report, **check}
+            detail_better = False
+            if composed_radial and composition:
+                details = composition_fitter.face_detail_errors(target, grouped_image, render, parents)
+                if details is not None:
+                    grouped_report['face_detail_error'] = details
+                    detail_better = details['composed'] < details['regular'] - TOLERANCE
+            if grouped_report['accepted'] and (
+                    not report['accepted'] or
+                    grouped_report['f_error'] < report['f_error'] - TOLERANCE or
+                    (grouped_report['f_error'] <= report['f_error'] + TOLERANCE and
+                     (detail_better or grouped_report['f_bytes'] < report['f_bytes']))):
+                method = subject_method if subject_method and composition else grouped_method
+                f, render, view, shapes, report = grouped_f, grouped_image, candidate_camera, [], grouped_report
+                report['parents'] = parents
+        report['method'] = method
+        if grouped_method == 'grouped-mixed':
+            report['render_budget'] = {'total': args.budget, 'mixed_used': mixed_renders, 'regular_limit': regular_budget}
+            if lattice_search:
+                report['lattice_search'] = 'learned' if lattice_checkpoint else 'heuristic'
+            if composed_radial:
+                report['composed_radial_renders'] = composition_renders
+                if any(p['kind']=='radial-morph' for p in report.get('parents',())):
+                    report['morph_decoder'] = 'learned' if decoder is not None else 'analytic'
+            if subject_method:
+                key=subject_method.replace('-','_')
+                report[key+'_renders'] = composition_renders
+                if subject_report is not None and method!=subject_method:
+                    report[key+'_candidate'] = subject_report
+            if method != 'primitives':
+                report['standalone'] = standalone
     args.output.mkdir(parents=True,exist_ok=True)
     (args.output/'image.f.txt').write_bytes(f.encode('utf-8'))
     (args.output/'image.g.txt').write_text(view.g()+'\n',encoding='utf-8')
@@ -308,12 +452,81 @@ def main(argv: Sequence[str] | None = None):
     fit.add_argument('checkpoint',type=Path)
     fit.add_argument('--discoveries',type=Path,nargs='*',default=[])
     fit.add_argument('--epochs',type=positive,default=10)
+    fit.add_argument('--ordinal',action='store_true',
+                     help='Use soft labels for near-miss coordinates and colors during training')
     fit.add_argument('--batch',type=positive,default=32)
     fit.add_argument('--seed',type=int,default=0)
     fit.add_argument('--device',default='cpu')
+    morph_train=commands.add_parser('train-morph',help='Train a radial morph model on verified F pairs')
+    morph_train.add_argument('dataset',type=Path)
+    morph_train.add_argument('checkpoint',type=Path)
+    morph_train.add_argument('--epochs',type=positive,default=120)
+    morph_train.add_argument('--seed',type=int,default=0)
     conv=commands.add_parser('convert',help='Fit and test compact F against modern image formats')
     conv.add_argument('image',type=Path)
     conv.add_argument('output',type=Path)
+    text=commands.add_parser('text',help='Generate editable VD from a scene description')
+    text.add_argument('prompt')
+    text.add_argument('output',type=Path)
+    text.add_argument('--gemma',nargs='?',const='gemma4:e4b',help='Interpret the prompt with local Ollama')
+    text_pairs=commands.add_parser('text-corpus',help='Render shared prompt and image pairs and train browser routers')
+    text_pairs.add_argument('output',type=Path)
+    text_pairs.add_argument('--attempts',type=positive,default=36)
+    text_pairs.add_argument('--seed',type=int,default=7654)
+    text_pairs.add_argument('--curriculum',choices=('standard','structured','structured-compact','structured-multilane'),
+                            default='standard',
+                            help='Include more vertical-chart patterns and scooter lane layouts')
+    text_pairs.add_argument('--prefer-novel-from',type=Path,nargs='+',
+                            help='Prefer new geometries using prior qualified training corpora')
+    text_pairs.add_argument('--image-test',action='store_true',help='Fit the held-out rasters with the image converter')
+    prompt_train=commands.add_parser('train-prompt',help='Train on qualified prompt corpora and verify fresh reconstructions')
+    prompt_train.add_argument('previous',type=Path,help='Previous corpus and browser checkpoint')
+    prompt_train.add_argument('fresh',type=Path,help='New corpus with held-out scene candidates')
+    prompt_train.add_argument('output',type=Path)
+    structure_train=commands.add_parser('train-structures',help='Fit and verify vertical chart and fleet recipes')
+    structure_train.add_argument('output',type=Path)
+    structure_train.add_argument('corpora',type=Path,nargs='+',help='Qualified text-corpus directories for training')
+    structure_train.add_argument('--holdout',type=Path,required=True,help='Separate qualified comparison corpus')
+    structure_train.add_argument('--frozen',type=Path,help='Reuse the exact holdout from an earlier split.json')
+    structure_train.add_argument('--limit',type=positive,default=12,help='Held-out scenes per family')
+    structure_train.add_argument('--baseline',action='store_true',help='Compare the ordinary chart and fleet fitters')
+    structure_train.add_argument('--baseline-from',type=Path,help='Reuse old fitter outcomes on the frozen holdout')
+    web=commands.add_parser('serve',help='Run the local V.html prompt and image test panel')
+    web.add_argument('--host',default='127.0.0.1')
+    web.add_argument('--port',type=int,default=8765)
+    web.add_argument('--checkpoint',type=Path,help='Use a local Python image-model checkpoint')
+    web.add_argument('--shape-model',type=Path,help='Try a trained repeated-shape recipe model on general image uploads')
+    web.add_argument('--structure-model',type=Path,help='Try a trained vertical chart and fleet model on matching image uploads')
+    web.add_argument('--gemma',nargs='?',const='gemma4:e4b',help='Enable prompt interpretation with local Ollama')
+    chart=commands.add_parser('chart',help='Export a structured horizontal color strip with axis and tick marks')
+    chart.add_argument('image',type=Path)
+    chart.add_argument('output',type=Path)
+    chart.add_argument('--budget',type=positive,default=12)
+    grouping = conv.add_mutually_exclusive_group()
+    grouping.add_argument('--grouped-signals',action='store_true',
+                          help='Try native F parents for repeated bar/dot and triangle/ring rows')
+    grouping.add_argument('--grouped-radial',action='store_true',
+                          help='Try native F parents for concentric groups of repeating filled marks')
+    grouping.add_argument('--grouped-mixed',action='store_true',
+                          help='Fit radial groups, signal rows and standalone marks with a shared render budget')
+    lattice = conv.add_mutually_exclusive_group()
+    lattice.add_argument('--lattice-search', action='store_true',
+                         help='Try a wider hexagonal lattice search with fixed scoring in mixed mode')
+    lattice.add_argument('--lattice-checkpoint', type=Path,
+                         help='Try the wider lattice search with a trained ranker in mixed mode')
+    conv.add_argument('--fit-lattice-strokes', action='store_true',
+                      help='Fit point size and edge fade within the mixed-mode render budget')
+    conv.add_argument('--composed-radial', action='store_true',
+                      help='Fit full dial faces and rosettes with separate editable F parents')
+    subject=conv.add_mutually_exclusive_group()
+    subject.add_argument('--cable-bridge',action='store_true',
+                      help='Fit a front-facing cable-stayed bridge with repeated native F cable fans')
+    subject.add_argument('--fish-school',action='store_true',
+                         help='Fit separate illustrated fish as reusable F recipes')
+    subject.add_argument('--wheeled-fleets',action='store_true',
+                         help='Fit separated rows of wheeled objects with shared F frames and rims')
+    conv.add_argument('--morph-checkpoint',type=Path,
+                      help='Use a trained endpoint decoder in composed radial mode')
     ev=commands.add_parser('evaluate',help='Compare converter modes on held-out targets')
     ev.add_argument('output',type=Path)
     ev.add_argument('images',type=Path,nargs='*')
@@ -331,21 +544,63 @@ def main(argv: Sequence[str] | None = None):
         p.add_argument('--camera',nargs=2,type=float,metavar=('VP','VU'),help='Use fixed G camera values instead of fitting them')
         p.add_argument('--budget',type=positive,default=24)
     args=parser.parse_args(argv)
+    if args.command=='convert' and (args.cable_bridge or args.fish_school or args.wheeled_fleets) and any((
+            args.grouped_signals,args.grouped_radial,args.lattice_search,args.lattice_checkpoint,
+            args.fit_lattice_strokes,args.composed_radial,args.morph_checkpoint)):
+        parser.error('The selected subject uses its own composition fitter')
+    if args.command=='convert' and (args.lattice_search or args.lattice_checkpoint or args.fit_lattice_strokes or
+                                   args.composed_radial or args.morph_checkpoint):
+        if args.grouped_signals or args.grouped_radial:
+            parser.error('Lattice search and radial composition use mixed mode')
     if getattr(args,'camera',None) is not None:
         try:
             args.camera=Camera(*args.camera)
         except ValueError as exc:
             parser.error(str(exc))
-    if getattr(args,'gemma',None) and args.budget<2:
+    if args.command in ('convert','evaluate','learn') and args.gemma and args.budget<2:
         parser.error('--gemma needs a render budget of at least two')
     if args.command=='learn' and args.budget<4:
         parser.error('learn needs a render budget of at least four')
     if args.command=='train':
         from model import train
-        train(args.dataset,args.checkpoint,args.epochs,args.batch,args.device,args.seed,args.discoveries)
+        train(args.dataset,args.checkpoint,args.epochs,args.batch,args.device,args.seed,args.discoveries,args.ordinal)
+        return
+    if args.command=='train-morph':
+        from morph_model import train
+        print(json_text(train(args.dataset,args.checkpoint,args.epochs,args.seed)))
+        return
+    if args.command=='serve':
+        from serve_vd import serve
+        serve(args.host,args.port,args.checkpoint,args.gemma,args.shape_model,args.structure_model)
         return
     with Renderer() as renderer:
-        if args.command=='render':
+        if args.command=='chart':
+            from structured_chart import export
+            target=source(args.image,renderer)
+            args.output.mkdir(parents=True,exist_ok=True)
+            report=export(target,args.image,args.output,renderer,args.budget)
+            report.update(renderer=version(),policy=CODEC_POLICY)
+            (args.output/'report.json').write_text(json_text(report)+'\n',encoding='utf-8')
+            print(json_text(report))
+        elif args.command=='text':
+            from text_vd import export
+            checkpoint = ROOT/'eddie/vd-prompt-model.json'
+            model = json.loads(checkpoint.read_text()) if checkpoint.is_file() else None
+            try:
+                report = export(args.prompt,args.output,renderer,args.gemma,model)
+            except (OSError, ValueError) as exc:
+                parser.exit(2,f'{exc}\n')
+            print(json_text(report))
+        elif args.command=='text-corpus':
+            from text_corpus import generate as generate_text_corpus
+            print(json_text(generate_text_corpus(args,renderer)))
+        elif args.command=='train-prompt':
+            from train_prompt import train
+            print(json_text(train(args.previous,args.fresh,args.output,renderer)))
+        elif args.command=='train-structures':
+            from train_structures import train
+            print(json_text(train(args,renderer)))
+        elif args.command=='render':
             shapes=[Shape(*row) for row in json.loads(args.shapes.read_text())]
             renderer.render(shapes,args.camera or Camera()).save(args.output)
             sys.stdout.write(serialize(shapes)+'\n')

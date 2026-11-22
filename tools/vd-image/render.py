@@ -12,6 +12,8 @@ from scene import SIZE, Camera, serialize
 ROOT = Path(__file__).resolve().parents[2]
 URL = 'http://vd.test/eddie/V.html'
 PRESET = 'front-black-256-v1'
+PANEL_ASSETS = {'vd-text.js':'application/javascript','vd-input.js':'application/javascript',
+                'vd-prompt-model.json':'application/json'}
 
 
 def decode(png):
@@ -49,10 +51,18 @@ class Renderer:
         self.page.set_default_timeout(5000)
 
         def route(request):
-            if request.request.url.split('?')[0] == URL:
+            address = request.request.url.split('?')[0]
+            base = URL.rsplit('/',1)[0]
+            if address == URL:
                 request.fulfill(body=self.source, content_type='text/html')
-            elif document is not None and request.request.url == URL.rsplit('/', 1)[0] + '/D_Image_VD.txt':
+            elif document is not None and address == base + '/D_Image_VD.txt':
                 request.fulfill(body=document, content_type='text/plain')
+            elif address.startswith(base+'/') and (name := address.removeprefix(base+'/')) in PANEL_ASSETS:
+                path = ROOT/'eddie'/name
+                if path.is_file():
+                    request.fulfill(path=path,content_type=PANEL_ASSETS[name])
+                else:
+                    request.abort()
             else:
                 request.abort()
 
@@ -63,15 +73,17 @@ class Renderer:
         self.calls = 0
 
     def render(self, shapes, camera=Camera()):
+        return self.render_f(serialize(shapes), camera)
+
+    def render_f(self, f, camera=Camera()):
         if self.page is None or self.calls >= 96:
             self.reset()
         self.calls += 1
-        f = serialize(shapes)
         result = self.page.evaluate('''async ({f,size,camera}) => {
             const render = async () => {
                 G=[]; GV=[]; Gp=[]; GB=[]; GBd=[]; GD=[]; GE=[];
                 D=[]; E=[]; dvc=[]; F=f;
-                SW=SH=size; VS='2.0'; LS=1; VB=0; Bb=1; cl=1;
+                SW=SH=size; VS=(camera.VS??2).toFixed(3); LS=1; VB=camera.VB??0; Bb=camera.Bb??1; cl=1;
                 VP=camera.VP; Vu=camera.Vu; Vzu=1; Vx=Vy=Vz=Vv=Vw=Vo=0; dT=0;
                 V.width=V.height=U.width=U.height=size;
                 gl.viewport(0,0,size,size); gl.clearColor(0,0,0,1); gl.lineWidth(1);

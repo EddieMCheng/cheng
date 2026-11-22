@@ -1,6 +1,8 @@
 <!--http://eddie.cheng.se/V.html -->
 <!doctype html><html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <script src="https://www.youtube.com/iframe_api"></script>
+<script src="vd-text.js" defer></script>
+<script src="vd-input.js" defer></script>
 <script type="text/javascript">
 /*
 	@copyright ©2018
@@ -1171,6 +1173,15 @@ let prettifyG=(ev)=>{
 	#imageCanvas{z-index:-10}
 	#dataDiv{position:absolute;left:2px;right:2px;background-color: #000000C0}
 	#FDiv,#GDiv{white-space:pre-wrap;outline:none;tab-size:2}
+	#vdInput{max-width:34rem;margin:.5rem 0;padding:.55rem .75rem;border:1px solid #536076;border-radius:.5rem;background:#182130;color:#f0f3f8;font:1rem/1.4 system-ui,sans-serif}
+	#vdInput summary{cursor:pointer;font-weight:650}
+	#vdInput label,#vdInput output{display:block;margin:.4rem 0}
+	#vdInput textarea{box-sizing:border-box;width:100%;min-height:4.5rem;resize:vertical}
+	#vdInput :is(textarea,button,select,input){font:inherit;color:inherit;background:#242f42;border:1px solid #657790;border-radius:.3rem;padding:.35rem;max-width:100%}
+	#vdInput button{min-height:2.5rem;margin:.3rem .3rem .3rem 0;cursor:pointer}
+	#vdInput button:disabled{opacity:.55;cursor:default}
+	#vdInput input[type=file]{box-sizing:border-box;width:100%}
+	#vdInput [hidden]{display:none}
 ::-webkit-scrollbar {width: 9px;height:9px}
 ::-webkit-scrollbar-thumb {background: #333;}
 </style>
@@ -1185,6 +1196,36 @@ let prettifyG=(ev)=>{
 <div id="dataDiv">
 	<input id="loadFileButton" value="" type="file" onchange="loadFiles(this.files)" multiple="" hidden></input>
 	<input id="saveDButton" value="save D" type="button" onclick="download('D',Dout,'txt')"></input>
+	<details id="vdInput">
+		<summary>Generate from text or image</summary>
+		<label for="vdPrompt">Describe a VD scene</label>
+		<textarea id="vdPrompt" maxlength="800" rows="3" placeholder="Three rows of four blue dots"></textarea>
+		<label for="vdExamples">Try an example</label>
+		<select id="vdExamples"><option value="">Choose a prompt</option></select>
+		<label id="vdGemmaOption" hidden><input id="vdGemma" type="checkbox"> Interpret with local Gemma</label>
+		<button id="vdGenerate" type="button">Generate VD</button>
+		<button id="vdCheck" type="button" hidden>Check file sizes</button>
+		<section id="vdImageInput" hidden>
+			<label for="vdImage">Test an image</label>
+			<input id="vdImage" type="file" accept="image/*,.svg,.svgz,.jxl">
+			<label for="vdImageMode">Image fitter</label>
+			<select id="vdImageMode">
+				<option value="auto">Automatic</option>
+				<option value="general">General</option>
+				<option value="mixed">Mixed groups</option>
+				<option value="fleet">Wheeled fleets</option>
+				<option value="chart">Charts</option>
+				<option value="fish">Fish schools</option>
+				<option value="bridge">Cable bridges</option>
+				<option value="radial">Radial compositions</option>
+				<option value="signals">Signal rows</option>
+			</select>
+			<button id="vdConvert" type="button">Convert image</button>
+		</section>
+		<p id="vdServiceHint">Image conversion and full codec checks use the local VD service.</p>
+		<output id="vdStatus" aria-live="polite"></output>
+		<button id="vdDownload" type="button" disabled>Download generated D</button>
+	</details>
 	<b>F:</b><div id="FDiv" style="color:lightgray" contenteditable="true" spellcheck="false" onfocus="DE2F();inF();editFocus=true" oninput="prettifyF(event)" onclick="lastFpos=getCursorPosition(FDiv)" onfocusout="outF();go=1;editFocus=false">Block <b>bold</b> quote</div>
 	<input id="saveFButton" value="save F" type="button" onclick="download('F',editorText(FDiv),'txt')" hidden></input>
 	<b>;<br>G:</b><div id="GDiv" style="color:lightgray" contenteditable="true" spellcheck="false" oninput="prettifyG(event)" onfocus="inG();editFocus=true" onfocusout="outG();go=1;editFocus=false">Block <b>bold</b> quote</div>
