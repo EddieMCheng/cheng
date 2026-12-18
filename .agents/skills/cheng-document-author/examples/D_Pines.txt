@@ -1,0 +1,4 @@
+D_Pines;SW:256;SH:256;VS:3.0;LS:1;
+G:VP=512,Vu=1e33/65536,Vzu=1e33,VF=0,Bb=0,Vw=0,Vo=0,Vv=0,dT=0;
+F:Ground*.28r*.5g*.45b=Line*-2*110x±220*-44y*2a,
+Pines*-5*-20x±100*-44y*.85u±.25=Trunk*-2*36y±36*2a*.66g*.32b+Lower*-3*39y*25u*.5v±.5*7a*.12r*.69g*.48b+Upper*-3*62y*2z*20u*.5v±.5*7a*.37r*.92g*.66b;

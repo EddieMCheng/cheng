@@ -1,0 +1,14 @@
+D_Piston;SW:256;SH:256;VS:3.0;LS:1;
+G:VP=512,Vu=1e33/65536,Vzu=1e33,VF=0,Bb=0,Vw=0,Vo=0,Vv=0,dT=0,go=1,
+turnT=(time∞5000)/5000,
+thetaT=turnT*6.28318530718,
+pinX=-55+30*≝sin(thetaT),pinY=30*≝cos(thetaT),
+runX=≝sqrt(9604-pinY*pinY),
+Wheel.v=.5+turnT,
+Rod.x=pinX,Rod.y=pinY,Rod.v=≝atan2(runX)(0-pinY)/6.28318530718,
+Slide.x=pinX+runX;
+F:Rim*-55x*.25r*.72g=Outer*-48*48u*v±.5*3a+Inner*-48*44u*v±.5*3a+Hub*-18*9u*v±.5*7a,
+Wheel*-10*-55x*.5r*.84g*v±.5=Spoke*-2*44y±44*2a,
+Rails*-2*-19y±38*.45r*.6g=Guide*-2*99x±99*2a,
+Slide*3z*.3r*.82g=Piston*-4*23u*.125v±.5*7a,
+Rod*5z*.64g*.18b=Bar*-2*98y±98*2a+BigEnd*-12*6u*v±.5*7a+SmallEnd*-12*98y*6u*v±.5*7a;

@@ -20,7 +20,7 @@ Preserve the existing property-letter feel:
 - `u`: scale/radius.
 - `o v w`: orientation/orbit angles.
 - `d`: phase/index/data selector.
-- `t`: time/sample/memory stamp.
+- `t` is reserved. The geometry pass currently does not use it as a clock or second morph. Use G `time` for motion.
 - `a`: draw/type/alpha-like rendering role.
 
 Do not add a new letter unless it earns its place across multiple documents.

@@ -22,9 +22,9 @@ $content = @"
 D_$safeTitle.$stamp;
 G:T='$safeTitle',
 dT=0,
-Vw=Vw-(lMx-Mx)/4,
-Vo=Vo+(lMy-My)/4;
-F:point;
+Vw=drag?Vw-(lMx-Mx)/4!Vw,
+Vo=drag?Vo+(lMy-My)/4!Vo;
+F:Scene=Dot*-24*.3u*v±.5*7a;
 http://localhost/eddie/V.html
 "@
 

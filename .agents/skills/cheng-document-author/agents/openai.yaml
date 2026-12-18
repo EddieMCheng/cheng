@@ -1,4 +1,4 @@
 interface:
   display_name: "Cheng Document Author"
-  short_description: "Create, explain, and evaluate Cheng F/G/D documents."
-  default_prompt: "Create or evaluate Cheng documents as compact spatial notation for form, behavior, memory, interface, and explanation."
+  short_description: "Create and test VD shapes, animations and touch controls."
+  default_prompt: "Use $cheng-document-author to create a native VD scene, connect F geometry to G motion and verify the requested parts in V.html."

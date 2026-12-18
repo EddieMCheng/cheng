@@ -1,0 +1,10 @@
+D_Crank;SW:256;SH:256;VS:3.0;LS:1;
+G:VP=512,Vu=1e33/65536,Vzu=1e33,VF=0,Bb=0,Vw=0,Vo=0,Vv=0,dT=0,go=1,
+turnT=(time∞4000)/4000,
+thetaT=turnT*6.28318530718,
+Left.v=.5+turnT,Right.v=.5+turnT,
+Rod.x=16*≝sin(thetaT),Rod.y=16*≝cos(thetaT);
+F:Rims*-2*-46x±92*.26r*.65g=Ring*-48*37u*v±.5*3a+Tire*-48*40u*v±.5*3a,
+Left*-8*-46x*v±.5=West*-2*37y±37*2a,
+Right*-8*46x*v±.5=East*-2*37y±37*2a,
+Rod*5z*.64g*.18b=Bar*-2*46x±92*2a+PinL*-12*-46x*6u*v±.5*7a+PinR*-12*46x*6u*v±.5*7a;

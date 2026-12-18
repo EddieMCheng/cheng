@@ -1,0 +1,9 @@
+D_Crossing;SW:256;SH:256;VS:3.0;LS:1;
+G:VP=512,Vu=1e33/65536,Vzu=1e33,VF=0,Bb=0,Vw=0,Vo=0,Vv=0,dT=0,go=1,
+liftT=touch>0?1!0,
+Arm.v=.25-.25*liftT,
+Light.r=1-liftT,Light.g=liftT;
+F:Post*-65x*.48r*.57g*.65b=Base*-4*-56y*33u*.125v±.5*7a+Stem*-2*-10y±75*2a,
+Arm*-65x*-10y*3z=Bar*-2*116y±116*2a+Tip*-8*116y*6u*v±.5*7a*.6g*.2b,
+Pivot*-65x*-10y*6z=Pin*-16*9u*v±.5*7a,
+Light*-65x*-56y*5z*0b=Lamp*-20*13u*v±.5*7a;

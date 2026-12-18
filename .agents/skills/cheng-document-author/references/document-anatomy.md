@@ -14,7 +14,7 @@ F:form,form,form;
 source-url
 ```
 
-Documents may be one line or multiple lines. The runtime removes newlines while loading.
+Documents may be one line or multiple lines. The runtime removes line feeds while loading. Save UTF-8 with LF, one rule per line if helpful, keeping the commas and semicolons. Omit spaces around G names. Use a single F and G section for a new standalone document.
 
 ## Where To Save And How To Load
 
@@ -33,7 +33,7 @@ Treat these as authored memory: they preserve camera, timing, visual defaults, a
 
 ## G Section
 
-`G:` contains behavior rules separated by commas.
+`G:` contains behavior rules separated by commas. Use [motion and input](motion.md) for control ownership, expression syntax and motion examples.
 
 Use it for:
 
@@ -44,7 +44,7 @@ Use it for:
 - simulation equations and UI state.
 - revealing interpreter chrome (`this.saveDButton.hidden=false`).
 
-If G drives a property every frame, omit that live value from F. F stays authored form; G supplies the living number.
+When G drives a property, omit the live snapshot from F. Keep the needed spread in F, for example `Rotor*-5*v±.5` with `Rotor.v=.5+turnT` in G. The live angle changes while the five spokes stay evenly spaced.
 
 ## F Section
 

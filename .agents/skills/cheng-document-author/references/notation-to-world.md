@@ -38,7 +38,7 @@ Memory lives in saved values:
 - viewport/camera variables.
 - defaults and property arrays.
 - object properties carried from previous interaction.
-- `D` and `E` values that preserve authored primary/secondary state.
+- `targetD` and `targetE` preserve authored values. `D` and `E` are live.
 - Live G values are not F memory. A clock's `sec.v` is computed each tick; saving F should keep the hand's form (`*0.5u±0.5*2a`) without the current angle.
 
 ## Explanation

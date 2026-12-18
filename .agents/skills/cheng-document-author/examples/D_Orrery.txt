@@ -1,0 +1,3 @@
+D_Orrery;SW:256;SH:256;VS:2.0;LS:1;VB:0;Vr:0;Vg:0;Vb:0;Va:1;
+G:VP=512,Vu=1e33/65536,Vzu=1e33,Bb=0,Vx=0,Vy=0,Vz=0,Vw=0.044,Vo=0.02,Vv=0,VF=0,dT=0,go=1,cycleT=(time∞4000)/4000,spinA=0-cycleT,spinB=(cycleT*3+.083)∞1,reach=16,angA=spinA*6.28318530718,angB=spinB*6.28318530718,H.u=reach,H.x=29*≝sin(angA),H.y=29*≝cos(angA),J.x=29*≝sin(angA)+reach*≝sin(angB),J.y=29*≝cos(angA)+.8090169944*reach*≝cos(angB),J.z=-.5877852523*reach*≝cos(angB),Q.x=29*≝sin(angA),Q.y=29*≝cos(angA),S.v=.5-spinA;
+F:B=K*-20*10u*v±.5*7a*.8g*.2b+K*-64*29u*v±.5*3a*.2r*.4g*.6b,S*-10*.5v±.5*.4g*.2b=K*-2*14y±4*2a,Q*.6g*.2b=K*-16*6u*v±.5*7a+K*-8*2x*2y*2z*2u*v±.5*7a,J*.8r*.8g=K*-10*3u*v±.5*7a,H*.1o*.4r*.4g*.6b=K*-32*u*v±.5*3a;
