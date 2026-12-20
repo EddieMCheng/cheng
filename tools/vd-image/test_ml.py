@@ -258,6 +258,7 @@ class LiveML(TestCase):
             self.frame(0)
             self.assertTrue(self.page.evaluate('Bdc.every((v,i)=>i%4===3||Math.fround(v)===Number(i%4===0))'))
         new_forms=['computer mouse', 'clothes iron', 'running shoe', 'baseball cap', 'bike helmet', 'mitten', 'kettle', 'mug', 'saucepan', 'soup bowl', 'apple', 'pear', 'flower pot', 'candle', 'surfboard', 'electric guitar', 'table tennis bat', 'squid', 'melon', 'cupcake', 'lampshade', 'umbrella', 'jellyfish', 'cocktail glass']
+        new_forms+=['lemon', 'strawberry', 'tomato', 'eggplant', 'carrot', 'onion', 'vase', 'water bottle', 'wine glass', 'birthday cake', 'pumpkin', 'pineapple', 'acorn', 'table lamp', 'ice cream cone', 'salt shaker']
         self.assertEqual(len(settings), 60+2*len(new_forms)+2*len(names)+2*len(fluted)+2*len(curved)+4*len(uneven))
         self.assertEqual({tuple(s) for s in settings},
                          {(name,a,1-a,78) for name in names for a in range(2)} |
@@ -270,7 +271,9 @@ class LiveML(TestCase):
         self.assertEqual(g, self.page.evaluate('G'))
 
     def test_named_profiles_from_different_angles(self):
-        for text,part in [('trail_running_shoe_with_lace_bow','Crown'),
+        for text,part in [('nantes_carrot_with_leafy_stem','BudKeys'),
+                          ('outline_blue_reading_table_lamp_with_cone_shade','Spider'),
+                          ('trail_running_shoe_with_lace_bow','Crown'),
                           ('outline_blue_vertical_computer_mouse','Sides'),
                           ('red_espresso_mug_with_square_handle','Handle'),
                           ('mushroom_umbrella_with_knob','UmbrellaKeys')]:
