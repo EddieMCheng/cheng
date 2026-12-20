@@ -295,8 +295,10 @@ const VDModel=(()=>{
         // Resolve short colour requests before the motion and chart readers.
         // Keep explicit wireframe, mesh and dimensioned outline prompts unchanged.
         const terms=t.toLowerCase().trim().split(/\s+/);
-        const tinted=tintAt(terms,0);
-        const noun=terms.slice(tinted?1:0).join(' ');
+        // Accept a single leading colour on either side of the outline prefix.
+        const colorAt=/^outlines?$/.test(terms[0])?1:0;
+        const tinted=tintAt(terms,colorAt);
+        const noun=terms.filter((w,i)=>!tinted||i!==colorAt).join(' ');
         const shaped=terms.length<=23&&!/\b(?:wireframe|mesh|3d)\b|\d/i.test(noun)&&
             /\b(?:computer mouse|clothes iron|running shoe|baseball cap|bike helmet|mitten)\b/.test(noun);
         const casual=terms.length<=18&&!/\b(?:wireframe|mesh|3d)\b|\d/i.test(noun)&&
@@ -306,10 +308,13 @@ const VDModel=(()=>{
         const ribbed=terms.length<=20&&!/\b(?:mesh|wireframe|3d)\b/.test(noun)&&
             /\b(?:melon|cupcake|lampshade|umbrella|jellyfish|cocktail glass)\b/.test(noun)&&
             (/\b(?:ribs?|ribbed|fluted?|flutes|grooves?)\b/.test(noun)||/^outlines? /.test(noun));
-        if(shaped||ribbed||casual||(short&&!/^(?:outline|outlines|wireframe|mesh|3d)\b/.test(terms[0]))){
+        const ordinary=shaped||ribbed||casual||(short&&!/^(?:outline|outlines|wireframe|mesh|3d)\b/.test(terms[0]));
+        const profile=terms.length<=18&&!/\b(?:mesh|wireframe|3d)\b|\d/.test(noun)&&
+            /\b(?:melon|cupcake|lampshade|umbrella|jellyfish|cocktail glass)\b/.test(noun)&&terms.length>1;
+        if(ordinary||profile){
             const entry=await predict('everyday',noun);
-            if(entry?.pack)return wire(t,true,entry.pack,entry.request);
-            if(entry?.f)return wire(t,true,'everyday',t,entry);
+            if(ordinary&&entry?.pack)return wire(t,true,entry.pack,entry.request);
+            if(entry?.f&&(ordinary||entry.variation))return wire(t,true,'everyday',t,entry);
         }
         if(/^(?:3d +)?outlines?\b/i.test(t))return wire(t,true,'outline');
         if(/^(?:(?:3d|clean|full|crease|triangle|detailed) +)*mesh\b/i.test(t)||

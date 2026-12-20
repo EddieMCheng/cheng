@@ -198,7 +198,7 @@ function everydayReader(model){
             const phrase=' '+request+' ';
             for(const [styles,reader] of variations){
                 const shape=reader(request);
-                if(shape&&styles[shape.name]?.some(s=>phrase.includes(' '+s+' ')))return shape;
+                if(shape&&styles[shape.name]?.some(s=>phrase.includes(' '+s+' ')))return {...shape,variation:true};
             }
         }
         if(fluted){

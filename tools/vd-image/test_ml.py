@@ -257,15 +257,28 @@ class LiveML(TestCase):
             self.assertIn('wireframe · ' + name, self.edit('F','ML_red_'+name.replace(' ','_')))
             self.frame(0)
             self.assertTrue(self.page.evaluate('Bdc.every((v,i)=>i%4===3||Math.fround(v)===Number(i%4===0))'))
-        self.assertEqual(len(settings), 60+2*len(names)+2*len(fluted)+2*len(curved)+4*len(uneven))
+        new_forms=['computer mouse', 'clothes iron', 'running shoe', 'baseball cap', 'bike helmet', 'mitten', 'kettle', 'mug', 'saucepan', 'soup bowl', 'apple', 'pear', 'flower pot', 'candle', 'surfboard', 'electric guitar', 'table tennis bat', 'squid', 'melon', 'cupcake', 'lampshade', 'umbrella', 'jellyfish', 'cocktail glass']
+        self.assertEqual(len(settings), 60+2*len(new_forms)+2*len(names)+2*len(fluted)+2*len(curved)+4*len(uneven))
         self.assertEqual({tuple(s) for s in settings},
                          {(name,a,1-a,78) for name in names for a in range(2)} |
                          {(name,a,1-a,54,2*a-1) for name in twists for a in range(2)} |
                          {(name,a,1-a,20,7) for name in fluted for a in range(2)} |
                          {(name,a,1-a,54,2*a-1) for name in curved for a in range(2)} |
                          {(name,a,1-a,64,1,1) for name in uneven for a in range(2)} |
-                         {(name,a,1-a,60,1,1) for name in uneven for a in range(2)})
+                         {(name,a,1-a,60,1,1) for name in uneven for a in range(2)} |
+                         {(name,a,1-a,78) for name in new_forms for a in range(2)})
         self.assertEqual(g, self.page.evaluate('G'))
+
+    def test_named_profiles_from_different_angles(self):
+        for text,part in [('trail_running_shoe_with_lace_bow','Crown'),
+                          ('outline_blue_vertical_computer_mouse','Sides'),
+                          ('red_espresso_mug_with_square_handle','Handle'),
+                          ('mushroom_umbrella_with_knob','UmbrellaKeys')]:
+            self.assertIn('F bytes',self.edit('F','ML_'+text))
+            self.frame(0)
+            code=self.page.evaluate('F')
+            self.assertIn(part,code)
+            self.assertNotRegex(code,r'(?:^|[,=+])[PKQ](?=[*,=+]|$)')
 
     def test_multiview_variant_prompts(self):
         for name,part in [('drum_birthday_cake_with_one_candle','BirthdayCake'),('red_russet_apple','Apple'),('latte_mug','Mug'),('outline_camp_kettle','Kettle')]:
