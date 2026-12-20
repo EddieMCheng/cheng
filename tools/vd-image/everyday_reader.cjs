@@ -271,6 +271,23 @@ function everydayReader(model){
         return {f:groups.concat(part).join(','),name:item.name,key:item.name.replaceAll(' ','-'),
             settings:[item.name,a,b,d,angle,h],casual:true,hinged:true};
     }
+    // Height and component choices share the same level profile. The renderer
+    // uses the learned turn at each station only for twisted sections.
+    function airAndWater(text){
+        const head=model.flight,item=head.items[classify(head.subject,features(text),-1)];
+        if(!item||!text.includes(item.name))return null;
+        const hits=text.match(/[-+−]?[\d.]+(?=\s*(?:percent\b|%))/g);
+        const height=hits?hits.length===1&&/^\d+$/.test(hits[0])?+hits[0]:0:95;
+        if(height<65||height>125)return {error:'Use a whole height percentage from 65 to 125.'};
+        const a=classify(item.style,scoped(text,item.styleWords),0);
+        const b=classify(item.fitting,scoped(text,item.partWords),0);
+        const h=classify(head.roll,scoped(text,['level','twisted']),0);
+        const body=item.profiles[a][h]||item.profiles[a][0],part=item.parts[b];
+        if(!body||!part)return {error:'Unavailable body or attachment.'};
+        const f=body.map(v=>typeof v==='string'?v:String(+((v[0]+v[1]*height).toFixed(6))).replace(/^(-?)0\./,'$1.')).join('');
+        return {f:f+','+part,name:item.name,key:item.name,settings:[item.name,a,b,height,h],
+            angles:h&&!item.profiles[a][1]?item.angles:null,flight:true,casual:true};
+    }
     // Opening angles use explicit degrees. The part, style and numeric F
     // slots are fitted separately on complete, size-qualified constructions.
     function opening(text){
@@ -305,6 +322,10 @@ function everydayReader(model){
     return text=>{
         if(text===null)return extra?model.menu.concat(extra(null),model.twistMenu,
             ...variations.map(([,reader])=>reader(null))):model.menu;
+        if(model.flight&&/\b(?:glider|submarine|shark)\b/i.test(text)){
+            const flight=airAndWater(text.toLowerCase());
+            if(flight)return flight;
+        }
         if(model.hinges&&/\d\s*(?:degrees?\b|°)/i.test(text)){
             const part=opening(text.toLowerCase());
             if(part)return part;

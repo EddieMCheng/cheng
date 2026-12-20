@@ -45,6 +45,8 @@ Add `--checkpoint /tmp/vd-model.pt` to `convert` for model proposals. Add `--gem
 
 ## Direct prompts in V.html
 
+Try `ML_outline_racing_glider_with_straight_wings_and_twisted_sections_at_80_percent_height`, `ML_red_submarine` or `ML_outline_reef_shark_with_crescent_tail`. The default is level sections at 95 percent height. Specify a whole percentage from 65 to 125. When direct interpolation lacks training support, twisted sections use rotations estimated on other families, with depth and attachments fitted separately.
+
 Use `ML_outline_red_laptop_with_faceted_base_and_oval_lid` to combine two shell profiles. Try `ML_outline_suitcase_with_elliptical_tray_and_faceted_cover_with_cross_straps_open_102_degrees`. Name both halves. Mixed profiles support whole angles from 44 to 114 degrees and default to 76 with the short base and lid syntax. The model assigns shape terms to the two halves and interpolates named F groups fitted on matching halves only. The tray and lid have separate native t values. The current G is preserved.
 
 Try `ML_outline_slim_laptop_with_pointing_stick_open_64_degrees` or `ML_outline_blue_console_record_player_with_vinyl_record_93_degrees` in F. The hinged object reader covers laptops, compact mirrors, record players, waffle makers, jewelry boxes and suitcases. Short outline prompts such as `ML_outline_red_laptop` default to 76 degrees. To change the angle, specify one opening angle in whole degrees from 39 through 117. Depth defaults to the midpoint between shallow and deep. Style and fitting default to the first trained option if omitted. The reader learns component choices and numeric F parameters from eligible scenes. It parses degrees explicitly and uses trigonometry to rotate the lid. Generating F preserves G.

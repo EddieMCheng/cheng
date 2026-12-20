@@ -159,12 +159,41 @@ const VDModel=(()=>{
      const frame='P*'+fixed(parent.x)+'x*'+fixed(parent.y)+'y*.25v*3a='+paths.join('+');
      return [keys+'+'+rails.join('+'),rings,frame,...detail].join(',');
     }
+    // Transform the predicted level stations, borrowing only orientations
+    // observed on qualifying centered objects from the other two families.
+    function rollBody(source,angles){
+        const parsed=VDForm.parse(source);
+        const keys=parsed.groups[0].children;
+        const section=parsed.groups.find(g=>g.name==='Frame');
+        if(!section||keys.length!==14||angles.length!==7)return null;
+        const mirror=keys.slice(0,7).every(p=>!p.y);
+        const num=n=>String(+n.toFixed(7)).replace(/^(-?)0\./,'$1.');
+        const field=(n,key)=>+num(n)?'*'+num(n)+key:'';
+        const stations=[],knots=[],paths=[];
+        for(const [j,t]of angles.entries()){
+            const {x,y,u:height}=keys[j],width=keys[7+j].u;
+            const label=String.fromCharCode(65+j);
+            stations.push('Band'+label+field(x,'x')+field(y,'y')+'*.25w'+field(t,'v')+'=Rim*'+section.children[j].l+'*'+num(width)+'u'+field(1-height/width,'t')+'*v±.5*3a');
+        }
+        for(const [i,label]of [...(mirror?'CP':'CPKS')].entries()){
+            for(const [j,t]of angles.entries()){
+                const {x,y,u:height}=keys[j],width=keys[7+j].u;
+                const u=width*Math.sin(i*Math.PI/2),v=height*Math.cos(i*Math.PI/2);
+                const angle=t*2*Math.PI,s=Math.sin(angle),c=Math.cos(angle);
+                knots.push(label+String.fromCharCode(65+j)+field(x,'x')+field(y+c*v-s*u,'y')+field(c*u+s*v,'z'));
+            }
+            paths.push(label+'A→'+label+'G*-7*.5833333d±.5833333');
+        }
+        const rest=source.split(',').slice(parsed.groups.indexOf(section)+1);
+        return ['Spine*0='+knots.join('+'),'Rails'+(mirror?'*-2*0o±.5':'')+'*3a='+paths.join('+'),...stations,...rest].join(',');
+    }
     async function wire(t,explicit,pack='wire',request=t,part){
         try{part??=await predict(pack,request);}
         catch(error){if(explicit)throw error;return null;}
         if(!explicit&&!part.named)return null;
         const pose=part.hinged?'Vw=.068,Vo=.433':'Vw=.08,Vo=.048';
         const g=camera.replace('/65536','/16384').replace('Vw=0,Vo=0',pose)+',dT=0';
+        if(part.flight&&part.angles)part.f=rollBody(part.f,part.angles);
         if(part.rails)part.f=connectRings(part.f,VDForm);
         if(pack==='everyday')part.f=VDForm.compactOutline(part.f,VDForm);
         if(pack==='wire'||part.casual||request!==t)part.f=tintWire(t,part.f);
@@ -300,6 +329,13 @@ const VDModel=(()=>{
         const colorAt=/^outlines?$/.test(terms[0])?1:0;
         const tinted=tintAt(terms,colorAt);
         const noun=terms.filter((w,i)=>!tinted||i!==colorAt).join(' ');
+        if(/\b(?:glider|submarine|shark)\b/.test(noun)&&
+           (/^(?:outlines? )?(?:glider|submarine|shark)$/.test(noun)||
+            (!/\b(?:mesh|3d|wireframe)\b/.test(noun)&&/\b(?:twisted|level|percent|racing|trainer|attack|research|reef|tiger)\b/.test(noun)))){
+            const part=await predict('everyday',noun);
+            if(part?.error)throw Error(part.error);
+            if(part?.flight)return wire(t,true,'everyday',noun,part);
+        }
         const defaultHinge=/^outlines? (?:laptop|record player|suitcase)$/.test(noun)||
             /^(?:outlines? )?(?:waffle maker|compact mirror|jewelry box)$/.test(noun);
         const mixedHinge=!/\d/.test(noun)&&/\b(?:base|tray|bottom)\b/.test(noun)&&

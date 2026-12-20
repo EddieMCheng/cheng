@@ -270,6 +270,17 @@ class LiveML(TestCase):
                          {(name,a,1-a,78) for name in new_forms for a in range(2)})
         self.assertEqual(g, self.page.evaluate('G'))
 
+    def test_cross_sections(self):
+        before=self.page.evaluate('G.join(",")')
+        for name in ['glider','submarine','shark']:
+            self.assertIn('wireframe · '+name,self.edit('F','ML_red_'+name))
+            self.frame(0)
+            self.assertTrue(self.page.evaluate('Bdc.every((v,i)=>i%4===3||v===Number(i%4===0))'))
+            self.assertIn('wireframe · '+name,self.edit('F','ML_outline_twisted_'+name+'_at_80_percent_height'))
+            self.frame(0)
+            self.assertIn('BandA',self.page.evaluate('F'))
+            self.assertEqual(self.page.evaluate('G.join(",")'),before)
+
     def test_separate_shells(self):
         before=self.page.evaluate('G.join(",")')
         for text in ['faceted_base_and_oval_lid','oval_lid_on_a_faceted_tray','oval_base_and_faceted_cover']:
