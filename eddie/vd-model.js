@@ -259,7 +259,8 @@ const VDModel=(()=>{
                 if(fixed.has(id)||g.includes(id+'.'))return all;
                 let name=role;
                 if(j){
-                    if(fruit&&role==='Stem')name=j>labels[i].length-5&&b?'Leaf':j<=2?'Stalk':'Sepal';
+                    if(labels[i][0]==='Head'&&labels[i][1]==='P0')name='Peg';
+                    else if(fruit&&role==='Stem')name=j>labels[i].length-5&&b?'Leaf':j<=2?'Stalk':'Sepal';
                     else if(key==='kettle'&&role==='Handle')name=j<=5?'Grip':'Spout';
                     else if(role==='Laces')name='Lace';
                     else if(role==='Sides'||role==='Depth')name='Rail';
@@ -303,7 +304,9 @@ const VDModel=(()=>{
         const customGrip=/\b(?:handle|grip|shaft)\b/.test(noun)&&
             /\b(?:claw|peen|blade|spike|chisel)\b/.test(noun)&&
             /\b(?:straight|offset|hooked|bowed|slim|flared)\b/.test(noun);
-        if(customGrip||/\b(?:glider|submarine|shark|hammer|hatchet|pickaxe)\b/.test(noun)&&
+        const instrument=/\b(?:violin|banjo|electric bass)\b/.test(noun)&&
+            !/\b(?:mesh|3d|wireframe)\b/.test(noun);
+        if(instrument||customGrip||/\b(?:glider|submarine|shark|hammer|hatchet|pickaxe)\b/.test(noun)&&
            (/^(?:outlines? )?(?:glider|submarine|shark|hammer|hatchet|pickaxe)$/.test(noun)||
             (!/\b(?:mesh|3d|wireframe)\b/.test(noun)&&/\b(?:twisted|level|percent|racing|trainer|attack|research|reef|tiger|wings?|mast|periscope|tail|blade|claw|peen|spike|chisel|hooked|bowed|slim|flared|offset|straight)\b/.test(noun)))){
             const part=await predict('everyday',noun);

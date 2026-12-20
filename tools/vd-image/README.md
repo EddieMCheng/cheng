@@ -45,6 +45,8 @@ Add `--checkpoint /tmp/vd-model.pt` to `convert` for model proposals. Add `--gem
 
 ## Direct prompts in V.html
 
+Try `ML_red_violin`, `ML_blue_banjo` or `ML_electric_bass` in F. Instrument bodies can be flat or arched with a depth of 65 to 125 percent. For example, enter `ML_outline_arched_angular_violin_with_scroll_at_110_percent_depth`. Use classical or angular violins with a scroll or open pegs, round or teardrop banjos with a paddle or slotted head, and waisted or spear basses with inline or paired tuners. Missing settings use the first option and 95 percent depth.
+
 Mix a `straight`, `offset`, `hooked`, `bowed`, `slim` or `flared` handle with a `split claw`, `square peen`, `bearded blade`, `broad blade`, `double spike` or `chisel tip`. Try `ML_outline_hammer_with_split_claw_and_bowed_handle_twisted_30_degrees_left`. Give the grip an optional height from 65 to 125 percent and a signed twist from -45 to 45 degrees. The head stays fixed.
 
 Try `ML_red_hammer`, `ML_outline_twisted_hatchet_with_broad_blade` or `ML_outline_slim_pickaxe_with_chisel_tip`. The head outline and its thickness edges share the same anchors. The attachment and handle are fitted separately.

@@ -316,15 +316,15 @@ function everydayReader(model){
         const f=['Spine*0='+crown.concat(port).join('+'),rail,...hoops,tip.f].join(',');
         return {f,name,key:name,settings:[name,grip,tip.part,height,angle],flight:true,casual:true};
     }
-    function sectionedObject(text,head){
+    function sectionedObject(text,head,sections=['level','twisted']){
         const item=head.items[classify(head.subject,features(text),-1)];
         if(!item||!text.includes(item.name))return null;
         const hits=text.match(/[-+−]?[\d.]+(?=\s*(?:percent\b|%))/g);
         const height=hits?hits.length===1&&/^\d+$/.test(hits[0])?+hits[0]:0:95;
-        if(height<65||height>125)return {error:'Use a whole height percentage from 65 to 125.'};
+        if(height<65||height>125)return {error:'Use a whole percentage from 65 to 125.'};
         const a=classify(item.style,scoped(text,item.styleWords),0);
         const b=classify(item.fitting,scoped(text,item.partWords),0);
-        const h=classify(head.roll,scoped(text,['level','twisted']),0);
+        const h=classify(head.roll,scoped(text,sections),0);
         const body=item.profiles[a][h],part=item.parts[b];
         if(!body||!part)return {error:'Unavailable body or attachment.'};
         const f=body.map(v=>typeof v==='string'?v:String(+((v[0]+v[1]*height).toFixed(6))).replace(/^(-?)0\./,'$1.')).join('');
@@ -365,6 +365,10 @@ function everydayReader(model){
     return text=>{
         if(text===null)return extra?model.menu.concat(extra(null),model.twistMenu,
             ...variations.map(([,reader])=>reader(null))):model.menu;
+        if(model.instruments&&/\b(?:violin|banjo|electric bass)\b/i.test(text)){
+            const instrument=sectionedObject(text.toLowerCase(),model.instruments,['flat','arched']);
+            if(instrument)return instrument;
+        }
         if(model.jointTool&&/\b(?:handle|grip|shaft)\b/i.test(text)&&
             /\b(?:claw|peen|blade|spike|chisel)\b/i.test(text)){
             const query=/\d\s*(?:degrees?\b|°)/i.test(text)?text:

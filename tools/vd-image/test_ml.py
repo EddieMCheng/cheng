@@ -270,6 +270,24 @@ class LiveML(TestCase):
                          {(name,a,1-a,78) for name in new_forms for a in range(2)})
         self.assertEqual(g, self.page.evaluate('G'))
 
+    def test_string_instruments(self):
+        g=self.page.evaluate('G.join(",")')
+        for name,part in [('violin','Pegbox'),('banjo','Peghead'),('electric bass','Stock')]:
+            msg=self.edit('F','ML_red_'+name.replace(' ','_'))
+            self.assertIn('wireframe · '+name,msg)
+            self.assertIn(part,self.page.evaluate('F'))
+            self.frame(0)
+        shapes=[]
+        for profile in ['flat','arched']:
+            prompt='ML_outline_'+profile+'_angular_violin_with_scroll_at_110_percent_depth'
+            self.assertIn('wireframe · violin',self.edit('F',prompt))
+            self.frame(0)
+            shapes.append(self.page.evaluate('F'))
+            self.assertIn('RibL',shapes[-1])
+            self.assertIn('RibR',shapes[-1])
+            self.assertEqual(g,self.page.evaluate('G.join(",")'))
+        self.assertNotEqual(*shapes)
+
     def test_interchangeable_handles(self):
         before=self.page.evaluate('G.join(",")')
         shapes=[]
