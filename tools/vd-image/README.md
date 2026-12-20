@@ -45,6 +45,8 @@ Add `--checkpoint /tmp/vd-model.pt` to `convert` for model proposals. Add `--gem
 
 ## Direct prompts in V.html
 
+Mix a `straight`, `offset`, `hooked`, `bowed`, `slim` or `flared` handle with a `split claw`, `square peen`, `bearded blade`, `broad blade`, `double spike` or `chisel tip`. Try `ML_outline_hammer_with_split_claw_and_bowed_handle_twisted_30_degrees_left`. Give the grip an optional height from 65 to 125 percent and a signed twist from -45 to 45 degrees. The head stays fixed.
+
 Try `ML_red_hammer`, `ML_outline_twisted_hatchet_with_broad_blade` or `ML_outline_slim_pickaxe_with_chisel_tip`. The head outline and its thickness edges share the same anchors. The attachment and handle are fitted separately.
 
 Try `ML_outline_racing_glider_with_straight_wings_and_twisted_sections_at_80_percent_height`, `ML_red_submarine` or `ML_outline_reef_shark_with_crescent_tail`. The default is level sections at 95 percent height. Specify a whole percentage from 65 to 125. Level and twisted profiles each interpolate three training heights. To draw opposite rails around a varying centerline, one repeated parent combines a half-turn with a t spread. Height is stored in u on each rail anchor. Wing, mast and tail choices are fitted separately.

@@ -273,6 +273,49 @@ function everydayReader(model){
     }
     // Twisted sections use a repeated parent. Its half-turn and t spread
     // mirror the rails around the height of each individual station.
+    // Fitted stations carry (x, centerline, beam, height per percent, twist per degree).
+    // Heights are linear. Rotating coordinates first and then interpolating them
+    // would contract a section as the grip turns.
+    function jointTool(model,input) {
+        const s=input.toLowerCase().replace(/^ml_/,'').replaceAll('_',' ');
+        const terms=s.match(/[a-z]+/g)||[];
+        function role(head){
+            let scores=Array(head.n).fill(0),found=false;
+            for(const w of new Set(terms)){
+                const row=head.weights[w];
+                if(!row)continue;
+                found=true;
+                for(let i=0;i<row.length;i+=2)scores[row[i]]+=row[i+1];
+            }
+            return found?scores.indexOf(Math.max(...scores)):-1;
+        }
+        const grip=role(model.grip),blade=role(model.blade);
+        if(grip<0||blade<0)return null;
+        const numbers=s.match(/[-+−]?\d*\.?\d+(?=\s*(?:percent\b|%))/g)||[];
+        const angles=s.match(/[-+−]?\d*\.?\d+(?=\s*(?:degrees?\b|°))/g)||[];
+        if(numbers.length>1||angles.length!==1||/\bleft\b/.test(s)&&/\bright\b/.test(s))return null;
+        const height=Number(numbers[0]||95);
+        let angle=Number(angles[0].replace('−','-'));
+        if(/\bleft\b/.test(s))angle=-Math.abs(angle);
+        if(!Number.isInteger(height)||height<65||height>125||!Number.isInteger(angle)||Math.abs(angle)>45)return null;
+        const tip=model.ends[blade],profile=model.frames[grip];
+        const name=tip.name;
+        if(model.families.some(n=>n!==name&&terms.includes(n)))return null;
+        const num=x=>String(+x.toFixed(7)).replace(/^(-?)0\./,'$1.');
+        const field=(x,k)=>+num(x)?'*'+num(x)+k:'';
+        const crown=[],port=[],hoops=[];
+        for(const [j,[x,y,w,f,k]]of profile.entries()){
+            const suffix=String.fromCharCode(65+j),h=f*height,v=k*angle;
+            const c=Math.cos(v*2*Math.PI),z=Math.sin(v*2*Math.PI);
+            const point=(dy,dz)=>suffix+field(x,'x')+field(dy,'y')+field(dz,'z')+field(y,'u');
+            crown.push('C'+point(h*c,h*z));
+            port.push('P'+point(-w*z,w*c));
+            hoops.push('Band'+suffix+field(x,'x')+field(y,'y')+'*.25w'+field(v,'v')+'=Rim*-16'+field(w,'u')+field(1-h/w,'t')+'*v±.5*3a');
+        }
+        const rail=profile.some(p=>p[1])?model.offset:model.centered;
+        const f=['Spine*0='+crown.concat(port).join('+'),rail,...hoops,tip.f].join(',');
+        return {f,name,key:name,settings:[name,grip,tip.part,height,angle],flight:true,casual:true};
+    }
     function sectionedObject(text,head){
         const item=head.items[classify(head.subject,features(text),-1)];
         if(!item||!text.includes(item.name))return null;
@@ -322,6 +365,14 @@ function everydayReader(model){
     return text=>{
         if(text===null)return extra?model.menu.concat(extra(null),model.twistMenu,
             ...variations.map(([,reader])=>reader(null))):model.menu;
+        if(model.jointTool&&/\b(?:handle|grip|shaft)\b/i.test(text)&&
+            /\b(?:claw|peen|blade|spike|chisel)\b/i.test(text)){
+            const query=/\d\s*(?:degrees?\b|°)/i.test(text)?text:
+                text+(/\btwisted\b/i.test(text)?' 45 degrees':' 0 degrees');
+            const joined=jointTool(model.jointTool,query);
+            if(joined)return joined;
+            if(/\d\s*(?:degrees?\b|°)/i.test(text))return {error:'Use a grip style, a compatible tool head and a twist from −45 to 45 degrees.'};
+        }
         if(model.tools&&/\b(?:hammer|hatchet|pickaxe)\b/i.test(text)){
             const tool=sectionedObject(text.toLowerCase(),model.tools);
             if(tool)return tool;

@@ -270,6 +270,23 @@ class LiveML(TestCase):
                          {(name,a,1-a,78) for name in new_forms for a in range(2)})
         self.assertEqual(g, self.page.evaluate('G'))
 
+    def test_interchangeable_handles(self):
+        before=self.page.evaluate('G.join(",")')
+        shapes=[]
+        for sign in ['left','right']:
+            text='ML_outline_hammer_with_split_claw_and_bowed_handle_twisted_30_degrees_'+sign
+            self.assertIn('wireframe · hammer',self.edit('F',text))
+            self.frame(0)
+            f=self.page.evaluate('F')
+            self.assertIn('ClawEdges',f)
+            self.assertIn('BandA',f)
+            self.assertEqual(self.page.evaluate('G.join(",")'),before)
+            shapes.append(f)
+        self.assertNotEqual(*shapes)
+        self.assertIn('wireframe · pickaxe',self.edit('F','ML_red_hooked_grip_with_chisel_tip'))
+        self.frame(0)
+        self.assertIn('ChiselEdges',self.page.evaluate('F'))
+
     def test_hand_tools(self):
         before=self.page.evaluate('G.join(",")')
         for name,part,group in [('hammer','square_peen','PeenEdges'),('hatchet','broad_blade','BladeEdges'),('pickaxe','chisel_tip','ChiselEdges')]:
