@@ -191,10 +191,15 @@ const VDForm = (()=>{
     // A front-facing camera flattens a wire drawing. Bake an oblique pose
     // into the parent transforms only when the viewer has no rotation. A
     // repeated angular sweep needs one composed rotation per instance.
-    function orientWire(form){
-        const c=Math.cos(.08*tau),s=Math.sin(.08*tau);
-        const ct=Math.cos(.048*tau),st=Math.sin(.048*tau);
+    function orientWire(form,yaw=.08,pitch=.048,cameraOrder=false){
+        const c=Math.cos(yaw*tau),s=Math.sin(yaw*tau);
+        const ct=Math.cos(pitch*tau),st=Math.sin(pitch*tau);
         function tilt([x,y,z]){
+            // Match the yaw followed by pitch of an upright hinge camera.
+            if(cameraOrder){
+                const b=z*c-x*s;
+                return [x*c+z*s,y*ct-b*st,b*ct+y*st];
+            }
             const a=z*ct+y*st;
             return [x*c+a*s,y*ct-z*st,a*c-x*s];
         }
@@ -216,7 +221,7 @@ const VDForm = (()=>{
                 const [x,y,z]=tilt(axes.map(k=>q[k]));
                 [q.spread.x,q.spread.y,q.spread.z]=tilt(axes.map(k=>q.spread[k]||0));
                 Object.assign(q,{x,y,z});
-                if(!swept&&!p.w&&!p.v&&!p.o){q.w=-.08;q.o=-.048;}
+                if(!cameraOrder&&!swept&&!p.w&&!p.v&&!p.o){q.w=-yaw;q.o=-pitch;}
                 else{
                     // Compose the original orientation with the view. Fixed
                     // rotations can also have multiple translated copies.
@@ -238,7 +243,8 @@ const VDForm = (()=>{
     }
     function fit(scene,view){
         let form=parse(scene.F);
-        if(scene.wire&&!Number(view.Vw)&&!Number(view.Vo)&&!Number(view.Vv))form=orientWire(form);
+        if(scene.wire&&!Number(view.Vw)&&!Number(view.Vo)&&!Number(view.Vv))
+            form=scene.hinged?orientWire(form,.068,.433,true):orientWire(form);
         still(form,scene.G);
         const points=sample(form);
         if(!points.length)throw Error('No visible geometry.');

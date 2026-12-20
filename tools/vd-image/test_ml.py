@@ -270,6 +270,24 @@ class LiveML(TestCase):
                          {(name,a,1-a,78) for name in new_forms for a in range(2)})
         self.assertEqual(g, self.page.evaluate('G'))
 
+    def test_hinged_profiles(self):
+        before=self.page.evaluate('G.join(",")')
+        for text,part in [('outline_slim_laptop_with_pointing_stick_open_64_degrees','Pointer'),
+                          ('outline_blue_console_record_player_with_vinyl_record_93_degrees','Record'),
+                          ('classic_waffle_maker_with_grip_handle_64_degrees','Grip'),
+                          ('outline_cabin_suitcase_with_clothes_pocket_open_93_degrees','Pocket')]:
+            self.assertIn('F bytes', self.edit('F','ML_'+text))
+            self.assertIn(part, self.page.evaluate('F'))
+            self.assertEqual(self.page.evaluate('G.join(",")'), before)
+            self.frame(0)
+        for name in ['record player','compact mirror','laptop','suitcase','jewelry box','waffle maker']:
+            query='ML_outline_red_'+name.replace(' ','_')
+            self.assertIn('wireframe · '+name,self.edit('F',query))
+            self.frame(0)
+            self.assertTrue(self.page.evaluate('Bdc.every((v,i)=>i%4===3||v===Number(i%4===0))'))
+        for angle in ['170','-64','4.64']:
+            self.assertIn('39 to 117',self.edit('F','ML_outline_laptop_open_'+angle+'_degrees'))
+
     def test_named_profiles_from_different_angles(self):
         for text,part in [('nantes_carrot_with_leafy_stem','BudKeys'),
                           ('outline_blue_reading_table_lamp_with_cone_shade','Spider'),

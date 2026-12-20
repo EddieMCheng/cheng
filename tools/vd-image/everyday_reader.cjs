@@ -186,6 +186,54 @@ function everydayReader(model){
     const section=model.twisted&&twistReader(model.twisted);
     const clause=model.spoken&&speech(model.spoken);
     const extra=model.tabletop&&everydayReader(model.tabletop);
+    // Collapse similar requests across objects into local context around each fitting.
+    // The learned head decides which mention is wanted, not the lexical matcher.
+    function mentions(text,names){
+        const tokens=text.toLowerCase().replace(/\brecord player\b/g,'').match(/[a-z]+|[,.;]/g)||[],tags=names.map(s=>s.split(' '));
+        const ids=tokens.map(w=>tags.findIndex(tag=>tag.includes(w)));
+        const marks=[];
+        let last=-2;
+        for(let i=0;i<tokens.length;i++){
+            if(ids[i]<0)continue;
+            const prev=marks.at(-1);
+            if(prev&&prev.id===ids[i]&&i-last===1)prev.end=i;
+            else marks.push({start:i,end:i,id:ids[i]});
+            last=i;
+        }
+        if(marks.length!==2||marks[0].id===marks[1].id)return null;
+        const keys=[];
+        for(const [j,r] of marks.entries()){
+            const near=tokens.slice(Math.max(j?marks[0].end+1:0,r.start-5),r.start)
+                .filter(w=>!['the','a','an','any','its','my'].includes(w));
+            for(let n=1;n<=Math.min(near.length,3);n++){
+                keys.push(j+'@'+n+' '+near.at(-n),j+' '+near.at(-n));
+            }
+            if(near.length>=2)keys.push(j+' '+near.slice(-2).join(' '));
+        }
+        return {keys:[...new Set(keys)],order:marks.map(m=>m.id)};
+    }
+    // Opening angles use explicit degrees. The part, style and numeric F
+    // slots are fitted separately on complete, size-qualified constructions.
+    function opening(text){
+        const {items,subject,intent}=model.hinges;
+        const item=items[classify(subject,features(text),-1)];
+        if(!item||!text.includes(item.name))return null;
+        const hits=text.match(/[-+−]?[\d.]+(?=\s*(degrees?\b|°))/g);
+        const angle=hits?.length===1&&/^\d+$/.test(hits[0])?+hits[0]:0;
+        if(angle<39||angle>117)return {error:'Use one opening angle from 39 to 117 degrees.'};
+        const a=classify(item.style,scoped(text,item.styleWords),0);
+        const pair=mentions(text,item.terms);
+        const b=pair?pair.order[classify(intent,pair.keys,-1)]:
+            classify(item.fitting,scoped(text,item.partWords),0);
+        const d=/\bshallow\b/.test(text)?7:/\bdeep\b/.test(text)?10:8.5;
+        const form=item.profiles[a],part=item.parts[b];
+        if(!form||!part)return {error:'This hinge or fitting has no trained profile.'};
+        const rad=angle*Math.PI/180;
+        const x=[d,angle,d*Math.sin(rad),d*Math.cos(rad)];
+        const body=form.map(v=>typeof v==='string'?v:String(+((v[1]+v[2]*x[v[0]]).toFixed(6))).replace(/^(-?)0\./,'$1.')).join('');
+        return {f:body+','+part,name:item.name,key:item.name.replaceAll(' ','-'),
+            settings:[item.name,a,b,d,angle],casual:true,hinged:true};
+    }
     // A variation only owns explicit requests for its learned style.
     // Keep bare nouns, earlier wordings and contrastive edits on their original routes.
     const variations=(model.variations||[]).map(pack=>[pack.styles,everydayReader(pack)]);
@@ -193,6 +241,10 @@ function everydayReader(model){
     return text=>{
         if(text===null)return extra?model.menu.concat(extra(null),model.twistMenu,
             ...variations.map(([,reader])=>reader(null))):model.menu;
+        if(model.hinges&&/\d\s*(?:degrees?\b|°)/i.test(text)){
+            const part=opening(text.toLowerCase());
+            if(part)return part;
+        }
         if(variations.length){
             const request=words(text).join(' ').replace(/^outlines? +/,'');
             const phrase=' '+request+' ';

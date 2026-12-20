@@ -45,6 +45,9 @@ Add `--checkpoint /tmp/vd-model.pt` to `convert` for model proposals. Add `--gem
 
 ## Direct prompts in V.html
 
+Try `ML_outline_slim_laptop_with_pointing_stick_open_64_degrees` or `ML_outline_blue_console_record_player_with_vinyl_record_93_degrees` in F. The hinged object reader covers laptops, compact mirrors, record players, waffle makers, jewelry boxes and suitcases. Short outline prompts such as `ML_outline_red_laptop` default to 76 degrees. To change the angle, specify one opening angle in whole degrees from 39 through 117. Depth defaults to the midpoint between shallow and deep. Style and fitting default to the first trained option if omitted. The reader learns component choices and numeric F parameters from eligible scenes. It parses degrees explicitly and uses trigonometry to rotate the lid. Generating F preserves G.
+
+
 Open `eddie/V.html` in a current browser. The hosted and single-file editions use the existing F and G editors directly. Try `ML_red_apple`, `ML_russet_apple_with_leafy_stem`, `ML_latte_mug` or `ML_outline_camp_kettle`. The shape reader supports learned profiles with interchangeable details. Try `ML_trail_running_shoe_with_lace_bow`, `ML_outline_blue_vertical_computer_mouse`, `ML_espresso_mug_with_square_handle` and `ML_mushroom_umbrella_with_knob`. For top details, try `ML_nantes_carrot_with_leafy_stem` or `ML_outline_blue_reading_table_lamp_with_cone_shade`. These style words select the newer profiles. Plain object names still select the previous defaults. Replace the contents of F with a request from the first column and press Enter or tap outside. Then enter the matching request in G. To retain other G equations, add a comma and put the request after them.
 
 | F | G |

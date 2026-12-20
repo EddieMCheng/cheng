@@ -163,7 +163,8 @@ const VDModel=(()=>{
         try{part??=await predict(pack,request);}
         catch(error){if(explicit)throw error;return null;}
         if(!explicit&&!part.named)return null;
-        const g=camera.replace('/65536','/16384').replace('Vw=0,Vo=0','Vw=.08,Vo=.048')+',dT=0';
+        const pose=part.hinged?'Vw=.068,Vo=.433':'Vw=.08,Vo=.048';
+        const g=camera.replace('/65536','/16384').replace('Vw=0,Vo=0',pose)+',dT=0';
         if(part.rails)part.f=connectRings(part.f,VDForm);
         if(pack==='everyday')part.f=VDForm.compactOutline(part.f,VDForm);
         if(pack==='wire'||part.casual||request!==t)part.f=tintWire(t,part.f);
@@ -299,6 +300,13 @@ const VDModel=(()=>{
         const colorAt=/^outlines?$/.test(terms[0])?1:0;
         const tinted=tintAt(terms,colorAt);
         const noun=terms.filter((w,i)=>!tinted||i!==colorAt).join(' ');
+        const defaultHinge=/^outlines? (?:laptop|record player|suitcase)$/.test(noun)||
+            /^(?:outlines? )?(?:waffle maker|compact mirror|jewelry box)$/.test(noun);
+        if(defaultHinge||(/\d\s*(?:degrees?\b|°)/i.test(t)&&!/^mesh\b/i.test(t))){
+            const part=await predict('everyday',defaultHinge?noun+' open 76 degrees':t);
+            if(part?.error)throw Error(part.error);
+            if(part?.hinged)return wire(t,true,'everyday',t,part);
+        }
         const shaped=terms.length<=23&&!/\b(?:wireframe|mesh|3d)\b|\d/i.test(noun)&&
             /\b(?:computer mouse|clothes iron|running shoe|baseball cap|bike helmet|mitten)\b/.test(noun);
         const casual=terms.length<=18&&!/\b(?:wireframe|mesh|3d)\b|\d/i.test(noun)&&
