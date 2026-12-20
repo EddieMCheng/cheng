@@ -302,8 +302,11 @@ const VDModel=(()=>{
         const noun=terms.filter((w,i)=>!tinted||i!==colorAt).join(' ');
         const defaultHinge=/^outlines? (?:laptop|record player|suitcase)$/.test(noun)||
             /^(?:outlines? )?(?:waffle maker|compact mirror|jewelry box)$/.test(noun);
-        if(defaultHinge||(/\d\s*(?:degrees?\b|°)/i.test(t)&&!/^mesh\b/i.test(t))){
-            const part=await predict('everyday',defaultHinge?noun+' open 76 degrees':t);
+        const mixedHinge=!/\d/.test(noun)&&/\b(?:base|tray|bottom)\b/.test(noun)&&
+            /\b(?:lid|cover|top)\b/.test(noun)&&/\b(?:elliptical|oval|faceted|octagonal)\b/.test(noun)&&
+            /\b(?:laptop|compact mirror|record player|suitcase|waffle maker|jewelry box)\b/.test(noun);
+        if(mixedHinge||defaultHinge||(/\d\s*(?:degrees?\b|°)/i.test(t)&&!/^mesh\b/i.test(t))){
+            const part=await predict('everyday',(mixedHinge||defaultHinge)?noun+' open 76 degrees':t);
             if(part?.error)throw Error(part.error);
             if(part?.hinged)return wire(t,true,'everyday',t,part);
         }

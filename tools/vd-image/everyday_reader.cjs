@@ -212,6 +212,65 @@ function everydayReader(model){
         }
         return {keys:[...new Set(keys)],order:marks.map(m=>m.id)};
     }
+    // Each mention contributes its own local evidence for a lower or upper profile.
+    function shellMentions(text,dictionary){
+        const words=text.toLowerCase().replace(/[-_]/g,' ').match(/[a-z0-9]+|[.,;!?]/g)||[];
+        const hits=[];
+        for(let i=0;i<words.length;i++){
+            const two=words.slice(i,i+2).join(' ');
+            const size=dictionary.includes(two)?2:dictionary.includes(words[i])?1:0;
+            if(!size)continue;
+            const phrase=words.slice(i,i+size).join(' '),keys=[];
+            for(const sign of [-1,1]){
+                let distance=0;
+                for(let j=sign<0?i-1:i+size;j>=0&&j<words.length&&distance<4;j+=sign){
+                    const word=words[j];
+                    if(/[.,;!?]/.test(word)||dictionary.includes(word))break;
+                    if(['is','an','a','the','my','its','be','should','it','of','in'].includes(word))continue;
+                    distance++;
+                    keys.push(word,sign*distance+' '+word);
+                }
+            }
+            hits.push({phrase,keys:[...new Set(keys)]});
+            i+=size-1;
+        }
+        return hits;
+    }
+    function shellPair(text,head){
+        const mentions=shellMentions(text,head.dictionary);
+        if(mentions.length!==2)return null;
+        const score=(weights,keys)=>{
+            let delta=0;
+            for(const k of keys){
+                const row=Object.hasOwn(weights,k)?weights[k]:[];
+                for(let i=0;i<row.length;i+=2)delta+=row[i]===1?row[i+1]:-row[i+1];
+            }
+            return delta;
+        };
+        const profiles=mentions.map(x=>score(head.profile.weights,[x.phrase]));
+        if(profiles.some(v=>!v))return null;
+        const roles=mentions.map(x=>score(head.owner.weights,x.keys));
+        if(roles[0]===roles[1]&&profiles[0]*profiles[1]<0)return null;
+        if(roles[0]>roles[1])profiles.reverse();
+        return profiles.map(v=>+(v>0));
+    }
+    function splitShell(text,angle,head,geometry){
+        const pair=shellPair(text,head);
+        if(!pair)return null;
+        const item=geometry.items[classify(geometry.subject,features(text),-1)];
+        if(!item||!text.includes(item.name))return null;
+        const [a,h]=pair,b=classify(item.fitting,scoped(text,item.partWords),0);
+        const d=/\bshallow\b/.test(text)?7:/\bdeep\b/.test(text)?11:9;
+        const tray=item.profiles[a],lid=item.profiles[h],part=item.parts[b];
+        if(!tray||!lid||!part)return null;
+        const rad=angle*Math.PI/180;
+        const x=[d,angle,d*Math.sin(rad),d*Math.cos(rad)];
+        const decode=form=>form.map(v=>typeof v==='string'?v:String(+((v[1]+v[2]*x[v[0]]).toFixed(6))).replace(/^(-?)0\./,'$1.')).join('');
+        const groups=decode(tray).split(',');
+        groups[1]=decode(lid).split(',')[1];
+        return {f:groups.concat(part).join(','),name:item.name,key:item.name.replaceAll(' ','-'),
+            settings:[item.name,a,b,d,angle,h],casual:true,hinged:true};
+    }
     // Opening angles use explicit degrees. The part, style and numeric F
     // slots are fitted separately on complete, size-qualified constructions.
     function opening(text){
@@ -221,6 +280,11 @@ function everydayReader(model){
         const hits=text.match(/[-+−]?[\d.]+(?=\s*(degrees?\b|°))/g);
         const angle=hits?.length===1&&/^\d+$/.test(hits[0])?+hits[0]:0;
         if(angle<39||angle>117)return {error:'Use one opening angle from 39 to 117 degrees.'};
+        if(model.shells&&shellMentions(text,model.roles.dictionary).length){
+            if(angle<44||angle>114)return {error:'Use an opening angle from 44 to 114 degrees for mixed shells.'};
+            return splitShell(text,angle,model.roles,model.shells)||
+                {error:'Describe both shapes, e.g. faceted base and oval lid.'};
+        }
         const a=classify(item.style,scoped(text,item.styleWords),0);
         const pair=mentions(text,item.terms);
         const b=pair?pair.order[classify(intent,pair.keys,-1)]:

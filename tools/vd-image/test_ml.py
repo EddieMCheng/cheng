@@ -270,6 +270,18 @@ class LiveML(TestCase):
                          {(name,a,1-a,78) for name in new_forms for a in range(2)})
         self.assertEqual(g, self.page.evaluate('G'))
 
+    def test_separate_shells(self):
+        before=self.page.evaluate('G.join(",")')
+        for text in ['faceted_base_and_oval_lid','oval_lid_on_a_faceted_tray','oval_base_and_faceted_cover']:
+            query='ML_outline_red_laptop_with_'+text+'_and_a_trackpad'
+            self.assertIn('wireframe · laptop',self.edit('F',query))
+            self.frame(0)
+            body,lid=self.page.evaluate("F.split(',').slice(0,2)")
+            self.assertIn('Lip*-24' if text.startswith('oval_base') else 'Lip*-8',body)
+            self.assertIn('Lip*-8' if text.startswith('oval_base') else 'Lip*-24',lid)
+            self.assertEqual(self.page.evaluate('G.join(",")'),before)
+        self.assertIn('44 to 114',self.edit('F','ML_laptop_faceted_base_and_oval_lid_116_degrees'))
+
     def test_hinged_profiles(self):
         before=self.page.evaluate('G.join(",")')
         for text,part in [('outline_slim_laptop_with_pointing_stick_open_64_degrees','Pointer'),
