@@ -1,5 +1,5 @@
 /* Cache the editor, renderer and local ML readers together. */
-const cacheName='vd-input-'+self.registration.scope+'-v58';
+const cacheName='vd-input-'+self.registration.scope+'-v59';
 const assets=['V.html','F_Oval.txt','D_Oval.txt','vd-text.js','vd-image.js','vd-input.js','vd-form.js','vd-model.js','vd-behavior.js','vd-ml-editor.js',
     'models/behavior.js','models/wire.js','models/design.js','models/outline.js','models/everyday.js','models/workshop.js','models/motion.js','vd-prompt-model.json']
     .map(name=>new URL(name,self.registration.scope).href);

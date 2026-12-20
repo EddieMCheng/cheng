@@ -25,8 +25,8 @@
     "weights_sha256": "dabc9892c94eab14d3b992b97a7133f67fc6620c028113eb3db814cf5184bb5a"
   },
   "everyday": {
-    "bytes": 294136,
-    "sha256": "d80c295ea912fd952db156d8af2868a8f98551e1773ba07f3280e321202ffb18",
-    "weights_sha256": "5331a9338f6e957aa8e38616e32ac7f69ec67a84b55d9cbe3b4876f516fdf548"
+    "bytes": 293988,
+    "sha256": "886ced2be769563fdef0dff448d60c383eae51dcc580f4989ec7aec519878b82",
+    "weights_sha256": "461003bfb25d336e67aa6231a6b4281e0ba2f6167833f9ceb10e307f8627f0a1"
   }
 }

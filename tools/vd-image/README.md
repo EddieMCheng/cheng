@@ -45,7 +45,7 @@ Add `--checkpoint /tmp/vd-model.pt` to `convert` for model proposals. Add `--gem
 
 ## Direct prompts in V.html
 
-Try `ML_outline_racing_glider_with_straight_wings_and_twisted_sections_at_80_percent_height`, `ML_red_submarine` or `ML_outline_reef_shark_with_crescent_tail`. The default is level sections at 95 percent height. Specify a whole percentage from 65 to 125. When direct interpolation lacks training support, twisted sections use rotations estimated on other families, with depth and attachments fitted separately.
+Try `ML_outline_racing_glider_with_straight_wings_and_twisted_sections_at_80_percent_height`, `ML_red_submarine` or `ML_outline_reef_shark_with_crescent_tail`. The default is level sections at 95 percent height. Specify a whole percentage from 65 to 125. Level and twisted profiles each interpolate three training heights. To draw opposite rails around a varying centerline, one repeated parent combines a half-turn with a t spread. Height is stored in u on each rail anchor. Wing, mast and tail choices are fitted separately.
 
 Use `ML_outline_red_laptop_with_faceted_base_and_oval_lid` to combine two shell profiles. Try `ML_outline_suitcase_with_elliptical_tray_and_faceted_cover_with_cross_straps_open_102_degrees`. Name both halves. Mixed profiles support whole angles from 44 to 114 degrees and default to 76 with the short base and lid syntax. The model assigns shape terms to the two halves and interpolates named F groups fitted on matching halves only. The tray and lid have separate native t values. The current G is preserved.
 

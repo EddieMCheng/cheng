@@ -281,6 +281,12 @@ class LiveML(TestCase):
             self.assertIn('BandA',self.page.evaluate('F'))
             self.assertEqual(self.page.evaluate('G.join(",")'),before)
 
+        for name,part,group in [('glider','straight_wings','WingKeys'),('submarine','radar_mast','AerialKeys'),('shark','crescent_tail','FlukeKeys')]:
+            self.assertIn('wireframe · '+name,self.edit('F','ML_outline_'+name+'_with_'+part))
+            self.frame(0)
+            self.assertIn(group,self.page.evaluate('F'))
+            self.assertEqual(self.page.evaluate('G.join(",")'),before)
+
     def test_separate_shells(self):
         before=self.page.evaluate('G.join(",")')
         for text in ['faceted_base_and_oval_lid','oval_lid_on_a_faceted_tray','oval_base_and_faceted_cover']:

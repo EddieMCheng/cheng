@@ -271,8 +271,8 @@ function everydayReader(model){
         return {f:groups.concat(part).join(','),name:item.name,key:item.name.replaceAll(' ','-'),
             settings:[item.name,a,b,d,angle,h],casual:true,hinged:true};
     }
-    // Height and component choices share the same level profile. The renderer
-    // uses the learned turn at each station only for twisted sections.
+    // Twisted sections use a repeated parent. Its half-turn and t spread
+    // mirror the rails around the height of each individual station.
     function airAndWater(text){
         const head=model.flight,item=head.items[classify(head.subject,features(text),-1)];
         if(!item||!text.includes(item.name))return null;
@@ -282,11 +282,11 @@ function everydayReader(model){
         const a=classify(item.style,scoped(text,item.styleWords),0);
         const b=classify(item.fitting,scoped(text,item.partWords),0);
         const h=classify(head.roll,scoped(text,['level','twisted']),0);
-        const body=item.profiles[a][h]||item.profiles[a][0],part=item.parts[b];
+        const body=item.profiles[a][h],part=item.parts[b];
         if(!body||!part)return {error:'Unavailable body or attachment.'};
         const f=body.map(v=>typeof v==='string'?v:String(+((v[0]+v[1]*height).toFixed(6))).replace(/^(-?)0\./,'$1.')).join('');
         return {f:f+','+part,name:item.name,key:item.name,settings:[item.name,a,b,height,h],
-            angles:h&&!item.profiles[a][1]?item.angles:null,flight:true,casual:true};
+            flight:true,casual:true};
     }
     // Opening angles use explicit degrees. The part, style and numeric F
     // slots are fitted separately on complete, size-qualified constructions.
