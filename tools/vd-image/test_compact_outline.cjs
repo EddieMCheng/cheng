@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict');
+const vd=require('../../eddie/vd-form.js');
+const compact=require('./compact_outline.cjs');
+const simplify=(s,px)=>compact(s,vd,px);
+assert.equal(simplify('Root*1.000000u=Key*-2*-.500000y±.500000*2a'),'Root*1u=Key*-2*-.5y±.5*2a');
+assert.equal(simplify('P=A*-2*1.000001x±1.000001*2a'),'P=A*-2*1x±1*2a');
+const keep='P*-.50005*.25000p=K*-16*1u*v±.5*.120000g*3.00000a';
+assert.equal(simplify(keep),keep);
+const s='P=A*-2*1.001x±1*2a';
+assert.equal(simplify(s,32),'P=A*-2*1x±1*2a');
+assert.equal(simplify(s,2048),s);
+const joint='P=A*-2*1.00008x±1*2a+B*-2*1.00008u*.25v*2a';
+const joined=vd.sample(vd.parse(simplify(joint)));
+// Only rounding the x or u group would split a shared point by .041 pixels.
+assert.ok(Math.hypot(...joined[1].map((x,i)=>x-joined[2][i]))*512<.01);
+const sensitive='P=A*-12*1u*v±.5*.33333333t*3a';
+assert.equal(simplify(sensitive),'P=A*-12*1u*v±.5*.333t*3a');
+assert.equal(simplify(sensitive,4096),'P=A*-12*1u*v±.5*.3333t*3a');
+assert.throws(()=>simplify(s,-1));
+const arc='P*-8*.42857143d±.57142857*.33333333t=A→H*-16*0d±0*3a';
+const body='Q*0='+Array.from('ABCDEFGH',(letter,i)=>letter+'*'+i+'x*2u*o±.5').join('+')+','+arc;
+const result=simplify(body);
+assert.ok(Buffer.byteLength(result)<Buffer.byteLength(body));
+const before=vd.sample(vd.parse(body)),after=vd.sample(vd.parse(result));
+assert.equal(before.length,after.length);
+for(let i=0;i<before.length;i++)assert.ok(Math.hypot(...before[i].map((x,j)=>x-after[i][j]))*512/7<.1);
+console.log('Outline precision checks passed');

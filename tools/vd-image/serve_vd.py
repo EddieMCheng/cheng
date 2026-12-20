@@ -94,6 +94,17 @@ class VDHandler(SimpleHTTPRequestHandler):
             self.send_response(302)
             self.send_header('Location','/eddie/V.html')
             self.end_headers()
+        elif path=='/eddie/Workshop.html':
+            # Leave the regular viewer and its offline cache free of workshop controls.
+            html=(FILES/'V.html').read_text(encoding='utf-8')
+            script=Path(__file__).with_name('workshop.js').read_text(encoding='utf-8')
+            inject='<script>window.addEventListener("DOMContentLoaded",()=>{\n'+script+'\n});</script>'
+            body=html.replace('</body>',inject+'</body>').encode()
+            self.send_response(200)
+            self.send_header('Content-Type','text/html; charset=utf-8')
+            self.send_header('Content-Length',str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif self.static_allowed(path):
             super().do_GET()
         else:

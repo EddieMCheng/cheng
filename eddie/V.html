@@ -1,7 +1,12 @@
 <!--http://eddie.cheng.se/V.html -->
-<!doctype html><html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-<script src="https://www.youtube.com/iframe_api"></script>
+<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <script src="vd-text.js" defer></script>
+<script src="vd-image.js" defer></script>
+<script src="vd-form.js" defer></script>
+<script src="vd-behavior.js" defer></script>
+<script src="models/behavior.js" defer></script>
+<script src="vd-model.js" defer></script>
+<script src="vd-ml-editor.js" defer></script>
 <script src="vd-input.js" defer></script>
 <script type="text/javascript">
 /*
@@ -21,6 +26,7 @@
 	You should have received a copy of the GNU General Public License
 	along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
+const vdImageRender=location.hash==="#vd-image-render"||Boolean(document.querySelector('meta[name="vd-image-render"]'))
 var F="Box*-4*w±.5=Square*-4*z*1.414u*.375v±.5*3a"
 var G=["Vw=Vw-(lMx-Mx)/4","Vo=Vo+(lMy-My)/4"],GB=[],GBd=[], GV=[], Gp=[], GD=[], GE=[]
 var V,I,U,gl,I2d,U2d,img=new Image,images=[],BvAtt,Bdv=[],BcAtt,Bdc=[],dvc=[],dvr=[],dvg=[],dvb=[],dvx=[],dvy=[],dvz=[],dvX=[],dvY=[],dvZ=[],dva=[],dvi=[]
@@ -41,16 +47,18 @@ var input="", addF="",addedF="", removeF="",removedF="", duplicateF="", duplicat
 var loadUrl="", loadedUrl=false, downloadF="", loadFile=false, loadedFile=false, goFullscreen=false, isFullscreen=false
 var autosave=0,cl=1, updateF=false
 let Ev=[],editFocus=false
-let youtube
+let youtube,ytRequested
 function onYouTubeIframeAPIReady() {
 	console.log("youtube ready")
-	youtube = new YT.Player('youtube', {playerVars: {'autoplay':0,'controls': 0 }
+	youtube = new YT.Player('youtube', {videoId:window.pendingVDVideo,playerVars: {'autoplay':0,'controls': 0 }
       });
     }
 function init(){
-	var ATD=decodeURI(window.location.href).replace("?",";").split(";");
-	A=ATD[0];if(ATD[1]){readTextUrl(ATD[1].endsWith(".txt")?ATD[1]:ATD[1]+".txt");updateD(ATD)}else updateT(T)
-	updateL();Geval();F2DE();DE2B();outG();outF()
+	if(!vdImageRender){
+		var ATD=decodeURI(window.location.href).replace("?",";").split(";");
+		A=ATD[0];if(ATD[1]&&!window.VDOffline){readTextUrl(ATD[1].endsWith(".txt")?ATD[1]:ATD[1]+".txt");updateD(ATD)}else updateT(T)
+		updateL();Geval();F2DE();DE2B();outG();outF()
+	}
 	if(gl){
 		uiDiv.style.width=parseInt(SW)+"px"
 		uiDiv.style.height=parseInt(SH)+"px"
@@ -73,7 +81,7 @@ function init(){
 			}
 		`)
 		Gvert=loadPointVertexShader()
-		window.requestAnimationFrame(loop)
+		if(!vdImageRender)window.requestAnimationFrame(loop)
 	}
 }
 function start(){
@@ -81,6 +89,13 @@ function start(){
 	V=doc.getElementById("glCanvas")
 	I=doc.getElementById('imageCanvas')
 	U=doc.getElementById('uiCanvas')
+	if(!vdImageRender&&innerWidth<SW&&!location.search){SW=innerWidth;SH=Math.min(SH,Math.round(innerHeight*.44))}
+	V.width=I.width=U.width=SW
+	V.height=I.height=U.height=SH
+	gl=V.getContext("webgl",{xrCompatible:true,preserveDrawingBuffer:true})
+	I2d=I.getContext('2d')
+	U2d=U.getContext('2d')
+	if(vdImageRender){updateL();init();return}
 	inF();inG()
 	uiDiv.onpointerdown=ev=>{Me=ev;setMd(ev)}
 	uiDiv.onpointerup=ev=>{Me=ev;setMu(ev)}
@@ -91,8 +106,8 @@ function start(){
 		if(!editFocus)Ev[ev.code] = true
 		setKeyB(ev)
 		key=ev.code+"_1"
-		if(ev.code=="Escape"){DE2F();inF();inG();go=1}
-		else if(ev.code=="Enter"&&ev.ctrlKey){ev.preventDefault();outG();outF();prettifyF();go=1}
+		if(ev.code==="Escape"){DE2F();inF();inG();go=1}
+		else if(ev.code=="Enter"&&ev.ctrlKey&&!window.VDLive?.edit(FDiv)&&!window.VDLive?.edit(GDiv)){ev.preventDefault();outG();outF();prettifyF();go=1}
 		else if(ev.code=="KeyS"&&ev.ctrlKey){ev.preventDefault();urlTFG()}
 	}
 	document.onkeyup=function(ev){key=ev.code+"_0";Ev[ev.code] = false}
@@ -100,15 +115,7 @@ function start(){
 	window.ondeviceorientationabsolute=function(ev) {Rz=ev.alpha/360}
 	window.ondeviceorientation=function(ev){Rzr=ev.alpha/360;Ry=ev.beta/360;Rx=ev.gamma/360;Rw=-Rzr;Rv=Ry;Ro=Rx+0.25}
 	window.ondevicemotion=function(ev){let eva=ev.accelerationIncludingGravity, drr=ev.rotationRate;ax=eva.x;ay=eva.y;az=eva.z;rx=decimal3(drr.gamma/360);ry=decimal3(drr.beta/360);rz=decimal3(drr.alpha/360)}
-	navigator.geolocation.getCurrentPosition(showPosition)
-	V.width=SW;V.height=SH
-	I.width=SW;I.height=SH
-	U.width=SW;U.height=SH
-
-	gl=V.getContext("webgl",{xrCompatible:true,preserveDrawingBuffer:true})
-	I2d=I.getContext('2d')
-	U2d=U.getContext('2d')
-
+	// Request location only when G needs it.
 	//video = document.querySelector('video')
 	init()
 }
@@ -170,23 +177,32 @@ function loop(){
 		go=0
 		DE2B()
 		draw()
-		if(updateF){DE2F();inF()}
+		if(updateF&&!editing&&!window.VDLive?.edit(FDiv)){DE2F();inF()}
 	}
 	ping=new Date().getTime()-time
 	if(!xrOn)window.requestAnimationFrame(loop);
 }
-function urlTFG(){window.history.pushState(null, "Title", "?D_"+T+";F:"+F+";G:"+G)}
+function urlTFG(){if(!window.VDOffline&&/^https?:$/.test(location.protocol))window.history.pushState(null, "Title", "?D_"+T+";F:"+F+";G:"+G)}
 function updateT(s){
 	if(s)T=s.replace("D_","").split(".")[0];document.title="VD - "+T.replace(/_/g," ")
-	if(!window.location.href.includes(";"))window.history.pushState(null, "Title", "?D_"+T)
+	if(!window.VDOffline&&/^https?:$/.test(location.protocol)&&!window.location.href.includes(";"))window.history.pushState(null, "Title", "?D_"+T)
 }
 function updateD(arr){
+	window.VDLive?.cancel(true)
 	for(var i=0;i<arr.length;i++){
 		if(arr[i].includes(":"))setVar(arr[i])
 		else if(arr[i].includes("_"))updateT(arr[i])
 	}
 	inF();
 	inG();
+}
+function saveCurrentD(){
+    const save=()=>{
+        Dout="D_"+T+"."+HE()+GPS+";G:"+G+";F:"+F+";"+(/^https?:/.test(A)?A:"")
+        download('D',Dout,'txt')
+    }
+    if(window.VDLive)VDLive.saveWhenReady(save)
+    else save()
 }
 function loadFiles(files){
 	readFile(files[0])
@@ -315,7 +331,7 @@ function drawUP(){
 function download(type, text, ext,stamp) {
 	click=0
 	filename=stamp? type+"_"+T+"_"+HE()+GPS+"."+ext:type+"_"+T+"."+ext
-	var pom = document.createElement('a'); pom.setAttribute('href', 'data:text/plain;charset=utf-8,' + text.replace(/;/g,";\n" )); pom.setAttribute('download', filename);
+	var pom = document.createElement('a'); pom.setAttribute('href', 'data:text/plain;charset=utf-8,' + encodeURIComponent(text.replace(/;/g,";\n"))); pom.setAttribute('download', filename);
 	if (document.createEvent) {var event = document.createEvent('MouseEvents'); event.initEvent('click', true, true);pom.dispatchEvent(event);}
 	else pom.click();
 	return true;
@@ -352,7 +368,15 @@ function setVar(s){
 					gl.viewport(0,0,SW,SH)
 				break
 				case "YT"://player.src="https://www.youtube.com/embed/"+YT+"?enablejsapi=1&controls=0"; console.log(player);
-				if(YT!=""){youtube.loadVideoById(YT)
+				if(YT!=""){
+                    window.pendingVDVideo=YT
+                    if(youtube)youtube.loadVideoById(YT)
+                    else if(!ytRequested&&!window.VDOffline){
+                        ytRequested=true
+                        const script=doc.createElement("script")
+                        script.src="https://www.youtube.com/iframe_api"
+                        doc.head.append(script)
+                    }
 				this.youtube.style.display = "block"}
 				else this.youtube.style.display = "none"
 				break
@@ -399,7 +423,7 @@ function DE2F(){
 		if((!D[i][2])&&i>0)F+=","
 		F+=D[i][0]
 		if(E[i][0])F+="±"+E[i][0];
-		if(D[i][1]!=0&&D[i][1]!=CD[1])F+="*"+(D[i][1]??C0[1]+"")
+		if(D[i][1]!=CD[1])F+="*"+(D[i][1]??C0[1]+"")
 		for(var j=3;j<C.length;j++){
 			var CEj=targetD[i][2]==0?0:CE[j]
 			if(typeof targetD[i][j] === 'number' && (targetD[i][j]!=C0[j]||E[i][j]!=CEj)&&(targetD[i][2]!=0||j!=1)){
@@ -515,6 +539,7 @@ async function F2DE(){
 	}finally{f2deLoading--}
 }
 function Geval(){
+	GV=[],Gp=[],GB=[],GBd=[],GD=[],GE=[]
 	if(G&&G!=""){
 		for(let i=0;i<G.length;i++){
 			if(G[i].replace("\n","").substr(0,2)=="G_"){
@@ -523,7 +548,6 @@ function Geval(){
 				break
 			}
 		}
-		GV=[],Gp=[],GB=[],GBd=[],GD=[],GE=[]
 		for(var i=0;i<G.length;i++){
 			var Gi=G[i].includes("//")?G[i].substr(0,G[i].indexOf("//")):G[i].replace(/\n/g,"")
 			if(Gi!=""){
@@ -587,6 +611,15 @@ function Gexec(){
 	}
 }
 
+// Sample a named path at d. Extrapolate at the ends like a single arrow.
+function vdTrack(first,last,d,s){
+	const direction=first<last?1:-1
+	const length=Math.abs(last-first)
+	if(!length)return field=>DE(first,field,s)
+	const offset=Math.max(0,Math.min(length-1,Math.floor(d*length)))
+	const a=first+direction*offset, mix=d*length-offset
+	return field=>(1-mix)*DE(a,field,s)+mix*DE(a+direction,field,s)
+}
 function DE2B(){
 	assignMean(targetD,D,GD);assignMean(targetE,E,GE)
 	Gexec()
@@ -595,7 +628,7 @@ function DE2B(){
 	if(U)U2d.clearRect(0,0,U.width,U.height);
 	UP = []
 	let pii=2*Math.PI,cVo=Math.cos(Vo*pii),sVo=Math.sin(Vo*pii),cVv=Math.cos(Vv*pii),sVv=Math.sin(Vv*pii),cVw=Math.cos(Vw*pii),sVw=Math.sin(Vw*pii),aspect=SH/SW
-	var Pp=1,Px,Py,Pz,Pr,Pg,Pb,Pu,Po,Pv,Pw,Pd,Pi=0,cPo=1,sPo=0,cPv=1,sPv=0,cPw=1,sPw=0
+	var Pp=1,Px,Py,Pz,Pr,Pg,Pb,Pu,Po,Pv,Pw,Pd,Pt,Pi=0,cPo=1,sPo=0,cPv=1,sPv=0,cPw=1,sPw=0
 	for(var Ni=Np.length-1; Ni>=0; Ni--){
 		var i=Np[Ni]
 		var l=Nl[Ni]
@@ -611,7 +644,7 @@ function DE2B(){
 			Px=DEG(i-l,4,S,Pi);	Py=DEG(i-l,5,S,Pi); Pz=DEG(i-l,6,S,Pi)
 			Pr=DEG(i-l,7,S,Pi);	Pg=DEG(i-l,8,S,Pi);	Pb=DEG(i-l,9,S,Pi)
 			Pu=DEG(i-l,10,S,Pi);Po=-DEG(i-l,11,S,Pi);Pv=DEG(i-l,12,S,Pi)
-			Pw=DEG(i-l,13,S,Pi);Pd=DEG(i-l,14,S,Pi)
+			Pw=DEG(i-l,13,S,Pi);Pd=DEG(i-l,14,S,Pi);Pt=DEG(i-l,15,S,Pi)
 			cPo=Math.cos(Po*pii);sPo=Math.sin(Po*pii);cPv=Math.cos(Pv*pii);sPv=Math.sin(Pv*pii);cPw=Math.cos(Pw*pii);sPw=Math.sin(Pw*pii)
 		}
 		var len=DE(i,1)
@@ -625,6 +658,9 @@ function DE2B(){
 		var objName=D[i][0]
 		var PArray=objName.split(".")
 		var PRange=objName.split("→")
+		// Only a list of complete arrows opts into a second morph axis.
+		const tracks=PArray.length>1&&PRange.length>2?PArray.map(path=>path.split("→").map(key=>key?L[key]:null)):null
+		const bridge=tracks&&tracks.every(path=>path.length===2&&path.every(index=>Number.isInteger(index)&&D[index]))
 		tdv[Ni]=[];tdc[Ni]=[]
 		dvr[i]=0;dvg[i]=0;dvb[i]=0;dvx[i]=0;dvy[i]=0;dvz[i]=0;dvX[i]=0;dvY[i]=0;dvZ[i]=0;X[i]=0;Y[i]=0;Z[i]=0
 		if(p*Pp>0||!dvc[Ni])dvc[Ni]=[]
@@ -634,8 +670,17 @@ function DE2B(){
 				let s=fr||isFrac?j/jlen:-1
 				let x,y,z,u,v,w,t,o
 				let d=DEG(i,14,s,j)+Pd
+				t=Pt+DEG(i,15,s,j)
 				let i0,i1,d2
-				if(PRange.length==2){
+				if(bridge){
+					const across=Math.max(0,Math.min(1,t))*(tracks.length-1)
+					const track=Math.min(tracks.length-2,Math.floor(across)),mix=across-track
+					const a=vdTrack(...tracks[track],d,s),other=vdTrack(...tracks[track+1],d,s)
+					const get=k=>(1-mix)*a(k)+mix*other(k)
+					x=get(4);y=get(5);z=get(6);r=get(7);g=get(8);b=get(9)
+					u=get(10);o=get(11);v=get(12);w=get(13);t=get(15)
+				}
+				else if(PRange.length==2){
 					let PR0=L[PRange[0]], PR1=L[PRange[1]]
 					if(PR0>=0&&PR1>=0&&PR0!==PR1){
 						let id=PR0+(PR1-PR0)*d,ii
@@ -661,11 +706,12 @@ function DE2B(){
 					d2=id-ii
 				}
 				if(i0!=null&&i1!=null){
+					t+=(1-d2)*DE(i0,15,s)+d2*DE(i1,15,s)
 					x=(1-d2)*DE(i0,4,s)+d2*DE(i1,4,s);	y=(1-d2)*DE(i0,5,s)+d2*DE(i1,5,s);	z=(1-d2)*DE(i0,6,s)+d2*DE(i1,6,s)
 					r=(1-d2)*DE(i0,7,s)+d2*DE(i1,7,s);	g=(1-d2)*DE(i0,8,s)+d2*DE(i1,8,s);	b=(1-d2)*DE(i0,9,s)+d2*DE(i1,9,s)
 					u=(1-d2)*DE(i0,10,s)+d2*DE(i1,10,s);	o=((1-d2)*DE(i0,11,s)+d2*DE(i1,11,s));	v=(1-d2)*DE(i0,12,s)+d2*DE(i1,12,s);w=(1-d2)*DE(i0,13,s)+d2*DE(i1,13,s)
 				}
-				else{
+				else if(!bridge){
 					x=DEG(i,4,s,j);		y=DEG(i,5,s,j);		z=DEG(i,6,s,j)
 					r=DEG(i,7,s,j);		g=DEG(i,8,s,j);		b=DEG(i,9,s,j)
 					u=DEG(i,10,s,j);	o=DEG(i,11,s,j);	v=DEG(i,12,s,j);	w=DEG(i,13,s,j)
@@ -675,7 +721,8 @@ function DE2B(){
 				y0=u*Math.cos(o*pii)
 				x0=y0*Math.sin(v*pii)
 				z1=z0*cw+x0*sw+z
-				y1=y0*Math.cos(v*pii)+y
+				// Blend the local radial profile toward its XZ projection, before translation.
+				y1=y0*Math.cos(v*pii)*(1-t)+y
 				x1=x0*cw-z0*sw+x
 				z2=z1*cPo+y1*sPo
 				y2=y1*cPo-z1*sPo
@@ -1172,16 +1219,9 @@ let prettifyG=(ev)=>{
 	#youtube{position:fixed;display:none}
 	#imageCanvas{z-index:-10}
 	#dataDiv{position:absolute;left:2px;right:2px;background-color: #000000C0}
-	#FDiv,#GDiv{white-space:pre-wrap;outline:none;tab-size:2}
-	#vdInput{max-width:34rem;margin:.5rem 0;padding:.55rem .75rem;border:1px solid #536076;border-radius:.5rem;background:#182130;color:#f0f3f8;font:1rem/1.4 system-ui,sans-serif}
-	#vdInput summary{cursor:pointer;font-weight:650}
-	#vdInput label,#vdInput output{display:block;margin:.4rem 0}
-	#vdInput textarea{box-sizing:border-box;width:100%;min-height:4.5rem;resize:vertical}
-	#vdInput :is(textarea,button,select,input){font:inherit;color:inherit;background:#242f42;border:1px solid #657790;border-radius:.3rem;padding:.35rem;max-width:100%}
-	#vdInput button{min-height:2.5rem;margin:.3rem .3rem .3rem 0;cursor:pointer}
-	#vdInput button:disabled{opacity:.55;cursor:default}
-	#vdInput input[type=file]{box-sizing:border-box;width:100%}
-	#vdInput [hidden]{display:none}
+	#FDiv,#GDiv{white-space:pre-wrap;outline:none;tab-size:2;overflow-wrap:anywhere}
+    #mlFeedback{font:14px/1.6 system-ui;color:#80ead6}
+    #mlUndo{background:transparent;color:inherit;border:0;text-decoration:underline;font:inherit;min-height:36px}
 ::-webkit-scrollbar {width: 9px;height:9px}
 ::-webkit-scrollbar-thumb {background: #333;}
 </style>
@@ -1195,40 +1235,11 @@ let prettifyG=(ev)=>{
 </div>
 <div id="dataDiv">
 	<input id="loadFileButton" value="" type="file" onchange="loadFiles(this.files)" multiple="" hidden></input>
-	<input id="saveDButton" value="save D" type="button" onclick="download('D',Dout,'txt')"></input>
-	<details id="vdInput">
-		<summary>Generate from text or image</summary>
-		<label for="vdPrompt">Describe a VD scene</label>
-		<textarea id="vdPrompt" maxlength="800" rows="3" placeholder="Three rows of four blue dots"></textarea>
-		<label for="vdExamples">Try an example</label>
-		<select id="vdExamples"><option value="">Choose a prompt</option></select>
-		<label id="vdGemmaOption" hidden><input id="vdGemma" type="checkbox"> Interpret with local Gemma</label>
-		<button id="vdGenerate" type="button">Generate VD</button>
-		<button id="vdCheck" type="button" hidden>Check file sizes</button>
-		<section id="vdImageInput" hidden>
-			<label for="vdImage">Test an image</label>
-			<input id="vdImage" type="file" accept="image/*,.svg,.svgz,.jxl">
-			<label for="vdImageMode">Image fitter</label>
-			<select id="vdImageMode">
-				<option value="auto">Automatic</option>
-				<option value="general">General</option>
-				<option value="mixed">Mixed groups</option>
-				<option value="fleet">Wheeled fleets</option>
-				<option value="chart">Charts</option>
-				<option value="fish">Fish schools</option>
-				<option value="bridge">Cable bridges</option>
-				<option value="radial">Radial compositions</option>
-				<option value="signals">Signal rows</option>
-			</select>
-			<button id="vdConvert" type="button">Convert image</button>
-		</section>
-		<p id="vdServiceHint">Image conversion and full codec checks use the local VD service.</p>
-		<output id="vdStatus" aria-live="polite"></output>
-		<button id="vdDownload" type="button" disabled>Download generated D</button>
-	</details>
-	<b>F:</b><div id="FDiv" style="color:lightgray" contenteditable="true" spellcheck="false" onfocus="DE2F();inF();editFocus=true" oninput="prettifyF(event)" onclick="lastFpos=getCursorPosition(FDiv)" onfocusout="outF();go=1;editFocus=false">Block <b>bold</b> quote</div>
+	<input id="saveDButton" value="save D" type="button" onclick="saveCurrentD()"></input>
+	<div id="mlFeedback"><output id="mlStatus" aria-live="polite" hidden></output> <button type="button" id="mlUndo" hidden>Undo generation</button></div>
+    <b>F:</b><div id="FDiv" aria-label="F geometry or ML_ description" style="color:lightgray" contenteditable="true" spellcheck="false" onfocus="DE2F();inF();editFocus=true" oninput="prettifyF(event)" onclick="lastFpos=getCursorPosition(FDiv)" onfocusout="outF();go=1;editFocus=false">Block <b>bold</b> quote</div>
 	<input id="saveFButton" value="save F" type="button" onclick="download('F',editorText(FDiv),'txt')" hidden></input>
-	<b>;<br>G:</b><div id="GDiv" style="color:lightgray" contenteditable="true" spellcheck="false" oninput="prettifyG(event)" onfocus="inG();editFocus=true" onfocusout="outG();go=1;editFocus=false">Block <b>bold</b> quote</div>
+	<b>;<br>G:</b><div id="GDiv" aria-label="G equations or ML_ motion" style="color:lightgray" contenteditable="true" spellcheck="false" oninput="prettifyG(event)" onfocus="inG();editFocus=true" onfocusout="outG();go=1;editFocus=false">Block <b>bold</b> quote</div>
 	<input id="saveGButton" value="save G" type="button" onclick="download('G',editorText(GDiv),'txt')" hidden></input>
 	
 <br>

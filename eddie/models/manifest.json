@@ -1,0 +1,32 @@
+{
+  "workshop": {
+    "bytes": 6596519,
+    "sha256": "7755a39bfbadbeb02d1a017a75c00f558d58a81d7f0e866fe544fa5e2b7a1bcb",
+    "weights_sha256": "449374d71ba9aab66ef1b3980f5938f804a7c4b170a3b7dba54a6a63c22df3f2"
+  },
+  "motion": {
+    "bytes": 4004835,
+    "sha256": "bea839d6308cbda4e5e59be6cf581eac164331019b6d1ddb228a03cb1c694d86",
+    "weights_sha256": "7d11eda59ab18a830003b20d38b631e9e745c99767560024e5a62cc462626c22"
+  },
+  "wire": {
+    "bytes": 730741,
+    "sha256": "86142b9d546a151b0a22ae64e316025560f2746405269b893e946ed5d35dab40",
+    "weights_sha256": "7d25a91dd60bf9da6a0562a5dee3074d9d1d52e576de227804ae85513944fc41"
+  },
+  "design": {
+    "bytes": 90002,
+    "sha256": "c1237580c226ba008efc284c63784501384541134ae35755ee784f779dcd7b3a",
+    "weights_sha256": "b347c3a226d57edd9fd8c6e62afe771a413a0e19cef352864b3ea986af8204c3"
+  },
+  "outline": {
+    "bytes": 174928,
+    "sha256": "03226528e0a46a57dfdb07043296e803fa72f09c53fc4e47bb16a7bafea4bde2",
+    "weights_sha256": "dabc9892c94eab14d3b992b97a7133f67fc6620c028113eb3db814cf5184bb5a"
+  },
+  "everyday": {
+    "bytes": 186547,
+    "sha256": "f08c6846062c2087d232a6eb0979cef377078ed5cb2dcd65f1f1ac69c04c5f28",
+    "weights_sha256": "da73580a8bf00fa4d5f232a4afc7b86e82794e79cb1b2e134928929aa8119f52"
+  }
+}

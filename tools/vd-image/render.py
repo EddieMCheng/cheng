@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parents[2]
 URL = 'http://vd.test/eddie/V.html'
 PRESET = 'front-black-256-v1'
 PANEL_ASSETS = {'vd-text.js':'application/javascript','vd-input.js':'application/javascript',
+                **dict.fromkeys(['vd-image.js','vd-form.js','vd-behavior.js','vd-ml-editor.js',
+                                 'vd-model.js','models/behavior.js','models/wire.js','models/design.js','models/outline.js','models/everyday.js','models/motion.js',
+                                 'models/workshop.js'],'application/javascript'),
                 'vd-prompt-model.json':'application/json'}
 
 
@@ -48,7 +51,7 @@ class Renderer:
         if self.page:
             self.page.close()
         self.page = self.browser.new_page()
-        self.page.set_default_timeout(5000)
+        self.page.set_default_timeout(15000)
 
         def route(request):
             address = request.request.url.split('?')[0]

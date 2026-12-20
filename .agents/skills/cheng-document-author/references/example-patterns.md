@@ -22,6 +22,19 @@ Pattern:
 - child primitive names reveal visible form.
 - repeated `*x`, `*y`, `*u`, `*v`, `*w`, `*a` transforms carry meaning.
 
+## Oval sections and profile blends
+
+In the updated viewer, `P=K*-96*u*v±.5*.5t*3a` draws an ellipse in XY. The default `0t` gives a circle. The parent and child values add. A change of `.5t` halves the local radial Y component, leaving the center and XZ dimensions fixed. Values below zero stretch the section and values above one reflect it. Use parent turns to orient the whole ellipse. In a single path such as `A→B`, the interpolated key t is also added.
+
+For two independent curves, give each a complete range. This example draws nine ribs between two paths.
+
+```text
+Keys*0=A*-.8x*-.4y+B*.4y+C*.8x*-.4y+D*-.8x*.4y+E*-.4y+F*.8x*.4y,
+Ribs*-9*.4375t±.5625=A→C.D→F*-3*.75d±.75*4a
+```
+
+Here `d` samples along each path and the sum of parent and child `t` selects across paths. The latter clamps to 0 through 1, with any intermediate paths evenly spaced. Key t still shapes their radial components. Arrows can reverse or repeat a single key. Use `A.B.C` for the original single path through named keys. Earlier viewers ignore t and cannot reproduce these drawings.
+
 ## Evenly Spaced Copies of a Group
 
 Put the negative count on the parent to repeat every child together. For example:

@@ -18,7 +18,7 @@ The parser builds the authored form. On a frame the player eases unowned cells, 
 dT=0,go=1,turnT=(time∞4000)/4000,angleT=turnT*6.28318530718
 ```
 
-`time` is wall-clock milliseconds. `dT` is the interval in seconds for scheduling redraws. Zero snaps authored changes. `go=1` inside G requests another draw even when dT is zero. A positive dT such as `.04` can schedule a slower update instead. Reserve the unused F property `t`. Derive phase from time rather than accumulating a frame increment.
+`time` is wall-clock milliseconds. `dT` is the interval in seconds for scheduling redraws. Zero snaps authored changes. `go=1` inside G requests another draw even when dT is zero. A positive dT such as `.04` can schedule a slower update instead. Use `t` for shape, for example `Oval.t=.4+.3*≝cos(angleT)`. Derive phase from time rather than accumulating a frame increment.
 
 | Goal | Expression |
 | --- | --- |

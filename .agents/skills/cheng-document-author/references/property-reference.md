@@ -13,7 +13,7 @@ For this checkout the slot order in `eddie/V.html` is `slipxyzrgbuovwdta`. Defau
 | u | 1 | 0 | Parent uniform scale including offsets. Child radial displacement |
 | o v w | 0 | 0 | Turns. o tilts around X, v turns in XY, w rotates XZ around Y. The rotation order matters |
 | d | 0 | .5±.5 | Add parent and child selectors to interpolate referenced keys. Use `*0d±0` for a child controlled entirely by the parent |
-| t | 0 | 0 | Reserved numeric slot. The geometry loop currently gives it no second morph or clock behavior |
+| t | 0 | 0 | Radial flattening or a blend across named paths. See [examples](example-patterns.md#oval-sections-and-profile-blends) |
 | a | 0 | 1 | Add parent and child modes. Zero effective mode suppresses drawing. Fractions select opacity in additive mode |
 
 For positive integers, a=1 points, 2 line pairs, 3 line loop, 4 open strip, 5 triangle triples, 6 triangle strip, 7 triangle fan. A fractional value like `6.5a` uses the ceiling mode with fractional alpha. Values ≥8 invoke specialized strip indexing. See [example patterns](example-patterns.md) before using them. To store hidden shape keys with no sampled vertices, use `Keys*0=A+…`.

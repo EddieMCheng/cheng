@@ -3,7 +3,8 @@ import json
 import os
 import shutil
 from contextlib import redirect_stdout
-from http.server import ThreadingHTTPServer
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -12,7 +13,9 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from render import Renderer
+from PIL import Image
+
+from render import ROOT, Renderer
 from text_vd import compile_prompt, compile_scenes, interpret
 
 
@@ -89,6 +92,89 @@ class TextRecipes(TestCase):
 
 @skipUnless(os.environ.get('VD_IMAGE_BROWSER_TEST'),'Set VD_IMAGE_BROWSER_TEST=1 for browser tests')
 class InputPanel(TestCase):
+    @skipUnless(HAS_NODE,'Node.js is required for the shared text compiler checks')
+    def test_chart_and_fleet_fit_and_download_offline(self):
+        from text_vd import adjusted_view
+
+        recipes = [
+            dict(kind='chart',values=[6,0,2,6,2],color='yellow'),
+            dict(kind='fleet',color='cyan',lanes=3,count=4,backScale=.75,missing=[[1,2],[3,4]]),
+        ]
+        scenes = [r['scene'] for r in compile_scenes([dict(recipe=p,encoding='compact') for p in recipes])]
+        scenes[0] = adjusted_view(scenes[0],.83,9,-13)
+        handler = partial(SimpleHTTPRequestHandler,directory=str(ROOT))
+        with ThreadingHTTPServer(('127.0.0.1',0),handler) as server, Renderer() as renderer, \
+                TemporaryDirectory() as directory:
+            runner = Thread(target=server.serve_forever,daemon=True)
+            runner.start()
+            page = renderer.browser.new_page(viewport={'width':420,'height':740})
+            page.route('https://www.youtube.com/**',lambda route:route.abort())
+            page.add_init_script('window.requestAnimationFrame = () => 0')
+            requests = []
+            page.on('request',lambda request:requests.append(request.method))
+            try:
+                for scene in scenes:
+                    picture = renderer.render_document(scene['document'],scene['f'])
+                    picture.save(Path(directory)/(scene['recipe']['kind']+'.png'))
+                page.goto(f'http://127.0.0.1:{server.server_port}/eddie/V.html')
+                page.wait_for_function('Boolean(navigator.serviceWorker.controller)',polling=25,timeout=15000)
+                page.context.set_offline(True)
+                page.reload()
+                # First use of these readers happens after the network was cut.
+                for field, text, label in [
+                    ('F', 'ML_3D wireframe of a house', 'wireframe · house'),
+                    ('F', 'ML_clean mesh laptop', 'crease edges · laptop'),
+                    ('F', 'ML_For my pocket compass, put four divisions on the dial. Close it with a hinged lid and leave off the cord ring.', 'workshop'),
+                    ('F', 'ML_a blue butterfly', 'motion'),
+                    ('G', 'ML_make the wings flap', 'flap UpperWing, LowerWing'),
+                ]:
+                    el=page.locator('#'+field+'Div')
+                    el.fill(text)
+                    el.press('Enter')
+                    page.wait_for_function("!mlStatus.textContent.startsWith('ML · reading')", polling=25, timeout=25000)
+                    self.assertIn(label, page.locator('#mlStatus').text_content())
+                self.assertEqual(page.locator('#vdInput,#vdPrompt,#vdImage,#mlHint').count(),0)
+                # The optional workshop can reuse the cached image and text libraries.
+                page.add_script_tag(path=str(Path(__file__).with_name('workshop.js')))
+                page.locator('#vdInput summary').click()
+                for mode,label in (('auto','Chart'),('fleet','Fleet')):
+                    kind=label.lower()
+                    page.select_option('#vdImageMode',mode)
+                    page.locator('#vdImage').set_input_files(Path(directory)/(kind+'.png'))
+                    page.click('#vdConvert')
+                    page.wait_for_function("!document.querySelector('#vdConvert').disabled",polling=25,timeout=25000)
+                    status=page.locator('#vdStatus').inner_text()
+                    self.assertIn(label+' fitted on this device',status)
+                    self.assertIn('passes browser size check',status)
+                    form=page.evaluate('F')
+                    self.assertIn(f'{len(form.encode())} F bytes',status)
+                    if kind=='chart':
+                        self.assertNotEqual(page.evaluate('Vu'),.000244140625)
+                    else:
+                        self.assertEqual(form,scenes[1]['f'])
+                    with page.expect_download() as pending:
+                        page.click('#vdDownload')
+                    saved=Path(directory)/(kind+'.txt')
+                    pending.value.save_as(saved)
+                    self.assertIn(';F:'+form+';',saved.read_text())
+                blank=Path(directory)/'blank.png'
+                Image.new('RGB',(256,256)).save(blank)
+                page.select_option('#vdImageMode','auto')
+                page.locator('#vdImage').set_input_files(blank)
+                page.click('#vdConvert')
+                page.wait_for_function("!document.querySelector('#vdConvert').disabled",polling=25,timeout=25000)
+                self.assertIn('No supported chart or scooter fleet',page.locator('#vdStatus').inner_text())
+                self.assertEqual(page.evaluate('F'),form)
+                page.select_option('#vdExamples','0')
+                page.click('#vdGenerate')
+                self.assertIn('12/12 render checks',page.locator('#vdStatus').inner_text())
+                self.assertNotIn('POST',requests)
+                self.assertEqual(page.locator('iframe[title="VD candidate renderer"]').count(),0)
+            finally:
+                page.close()
+                server.shutdown()
+                runner.join(timeout=5)
+
     @skipUnless(HAS_NODE,'Node.js is required for compact recipe checks')
     def test_compact_chart_and_fleet_admit_new_layouts(self):
         from compare import error,features
@@ -136,6 +222,8 @@ class InputPanel(TestCase):
             renderer.reset()
             page = renderer.page
             page.set_viewport_size({'width':420,'height':740})
+            self.assertEqual(page.locator('#vdInput,#vdPrompt,#vdImage,#mlHint').count(),0)
+            page.add_script_tag(path=str(Path(__file__).with_name('workshop.js')))
             page.locator('#vdInput summary').click()
             page.select_option('#vdExamples','0')
             page.click('#vdGenerate')
@@ -179,6 +267,11 @@ class InputPanel(TestCase):
             runner.start()
             base = f'http://127.0.0.1:{server.server_port}'
             try:
+                with urlopen(base+'/eddie/Workshop.html',timeout=5) as response:
+                    self.assertIn(b'id="vdInput"',response.read())
+                with urlopen(base+'/eddie/V.html',timeout=5) as response:
+                    self.assertNotIn(b'id="vdInput"',response.read())
+
                 def send(path,data,fmt):
                     request = Request(base+'/api/vd/'+path,data=data,headers={'Content-Type':fmt})
                     with urlopen(request,timeout=60) as response:

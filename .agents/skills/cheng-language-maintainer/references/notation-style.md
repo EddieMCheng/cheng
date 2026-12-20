@@ -20,10 +20,14 @@ Preserve the existing property-letter feel:
 - `u`: scale/radius.
 - `o v w`: orientation/orbit angles.
 - `d`: phase/index/data selector.
-- `t` is reserved. The geometry pass currently does not use it as a clock or second morph. Use G `time` for motion.
+- `t` scales local radial Y by `1-t` or selects between paths in `A→B.C→D`. Keep the native loop and offline sampler in sync. Use G `time` for motion.
 - `a`: draw/type/alpha-like rendering role.
 
 Do not add a new letter unless it earns its place across multiple documents.
+
+## Decimal precision
+
+For generated F and G, choose the shortest decimals that preserve geometry and behavior. Write `.5` and `-.25`, with no trailing zeros. Test simpler values first. Keep exact counts, topology, thresholds and timing. For static outlines check every sampled vertex at the intended viewing scale, aiming below .1 pixel displacement, and inspect coincident edges and all three views. For motion, check the loop boundary and intermediate poses. Leave user-entered values and saved source untouched during editing and loading.
 
 ## Symbols
 
