@@ -270,6 +270,18 @@ class LiveML(TestCase):
                          {(name,a,1-a,78) for name in new_forms for a in range(2)})
         self.assertEqual(g, self.page.evaluate('G'))
 
+    def test_horizontal_instruments(self):
+        before=self.page.evaluate('G.join(",")')
+        for instrument in ['violin','electric bass','banjo']:
+            for surface,n in [('smooth',16),('faceted',8)]:
+                prompt='ML_blue_'+surface+'_'+instrument.replace(' ','_')
+                self.assertIn('wireframe · '+instrument,self.edit('F',prompt))
+                self.frame(0)
+                f=self.page.evaluate('F')
+                self.assertIn('Shell',f)
+                self.assertIn('R*-'+str(n)+'*',f)
+                self.assertEqual(before,self.page.evaluate('G.join(",")'))
+
     def test_string_instruments(self):
         g=self.page.evaluate('G.join(",")')
         for name,part in [('violin','Pegbox'),('banjo','Peghead'),('electric bass','Stock')]:

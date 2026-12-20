@@ -366,7 +366,10 @@ function everydayReader(model){
         if(text===null)return extra?model.menu.concat(extra(null),model.twistMenu,
             ...variations.map(([,reader])=>reader(null))):model.menu;
         if(model.instruments&&/\b(?:violin|banjo|electric bass)\b/i.test(text)){
-            const instrument=sectionedObject(text.toLowerCase(),model.instruments,['flat','arched']);
+            const horizontal=model.horizontalStrings&&/\b(?:smooth|faceted|horizontal|lying down)\b/i.test(text);
+            const instrument=horizontal?
+                sectionedObject(text.toLowerCase(),model.horizontalStrings,['faceted','smooth']):
+                sectionedObject(text.toLowerCase(),model.instruments,['flat','arched']);
             if(instrument)return instrument;
         }
         if(model.jointTool&&/\b(?:handle|grip|shaft)\b/i.test(text)&&
