@@ -273,8 +273,8 @@ function everydayReader(model){
     }
     // Twisted sections use a repeated parent. Its half-turn and t spread
     // mirror the rails around the height of each individual station.
-    function airAndWater(text){
-        const head=model.flight,item=head.items[classify(head.subject,features(text),-1)];
+    function sectionedObject(text,head){
+        const item=head.items[classify(head.subject,features(text),-1)];
         if(!item||!text.includes(item.name))return null;
         const hits=text.match(/[-+−]?[\d.]+(?=\s*(?:percent\b|%))/g);
         const height=hits?hits.length===1&&/^\d+$/.test(hits[0])?+hits[0]:0:95;
@@ -322,8 +322,12 @@ function everydayReader(model){
     return text=>{
         if(text===null)return extra?model.menu.concat(extra(null),model.twistMenu,
             ...variations.map(([,reader])=>reader(null))):model.menu;
+        if(model.tools&&/\b(?:hammer|hatchet|pickaxe)\b/i.test(text)){
+            const tool=sectionedObject(text.toLowerCase(),model.tools);
+            if(tool)return tool;
+        }
         if(model.flight&&/\b(?:glider|submarine|shark)\b/i.test(text)){
-            const flight=airAndWater(text.toLowerCase());
+            const flight=sectionedObject(text.toLowerCase(),model.flight);
             if(flight)return flight;
         }
         if(model.hinges&&/\d\s*(?:degrees?\b|°)/i.test(text)){

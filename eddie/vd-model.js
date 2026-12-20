@@ -300,9 +300,9 @@ const VDModel=(()=>{
         const colorAt=/^outlines?$/.test(terms[0])?1:0;
         const tinted=tintAt(terms,colorAt);
         const noun=terms.filter((w,i)=>!tinted||i!==colorAt).join(' ');
-        if(/\b(?:glider|submarine|shark)\b/.test(noun)&&
-           (/^(?:outlines? )?(?:glider|submarine|shark)$/.test(noun)||
-            (!/\b(?:mesh|3d|wireframe)\b/.test(noun)&&/\b(?:twisted|level|percent|racing|trainer|attack|research|reef|tiger|wings?|mast|periscope|tail)\b/.test(noun)))){
+        if(/\b(?:glider|submarine|shark|hammer|hatchet|pickaxe)\b/.test(noun)&&
+           (/^(?:outlines? )?(?:glider|submarine|shark|hammer|hatchet|pickaxe)$/.test(noun)||
+            (!/\b(?:mesh|3d|wireframe)\b/.test(noun)&&/\b(?:twisted|level|percent|racing|trainer|attack|research|reef|tiger|wings?|mast|periscope|tail|blade|claw|peen|spike|chisel|hooked|bowed|slim|flared|offset|straight)\b/.test(noun)))){
             const part=await predict('everyday',noun);
             if(part?.error)throw Error(part.error);
             if(part?.flight)return wire(t,true,'everyday',noun,part);

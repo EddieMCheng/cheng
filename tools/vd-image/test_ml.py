@@ -270,6 +270,16 @@ class LiveML(TestCase):
                          {(name,a,1-a,78) for name in new_forms for a in range(2)})
         self.assertEqual(g, self.page.evaluate('G'))
 
+    def test_hand_tools(self):
+        before=self.page.evaluate('G.join(",")')
+        for name,part,group in [('hammer','square_peen','PeenEdges'),('hatchet','broad_blade','BladeEdges'),('pickaxe','chisel_tip','ChiselEdges')]:
+            self.assertIn('wireframe · '+name,self.edit('F','ML_red_'+name))
+            self.frame(0)
+            self.assertIn('wireframe · '+name,self.edit('F','ML_outline_twisted_'+name+'_with_'+part))
+            self.frame(0)
+            self.assertIn(group,self.page.evaluate('F'))
+            self.assertEqual(self.page.evaluate('G.join(",")'),before)
+
     def test_cross_sections(self):
         before=self.page.evaluate('G.join(",")')
         for name in ['glider','submarine','shark']:
